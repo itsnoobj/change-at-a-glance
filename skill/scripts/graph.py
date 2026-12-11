@@ -101,6 +101,11 @@ def py_imports(text):
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return []
+    return tree_imports(tree)
+
+
+def tree_imports(tree):
+    """py_imports() of a parsed module."""
     attrs = {}
     for n in ast.walk(tree):
         if isinstance(n, ast.Attribute):
@@ -167,13 +172,45 @@ def js_imports(text):
     return [spec for spec, _ in js_import_names(text)]
 
 
-def raw_imports(path, data):
-    """Imports of one file. A file with no extension counts only with a python shebang."""
+DOC_MAX = 45  # chars of the purpose line of a file node
+JS_DOC_RE = re.compile(r"\A(?:#![^\n]*\n)?\s*((?://[^\n]*\n?\s*)+|/\*.*?\*/)", re.S)
+DOC_SKIP = re.compile(r"(?:eslint|prettier|@|tslint|istanbul|jshint|global\b|use strict)")
+
+
+def doc_line(text):
+    """The first non-empty line of text, cut to DOC_MAX chars with '…'."""
+    line = next((l.strip() for l in (text or "").splitlines() if l.strip()), "")
+    return line if len(line) <= DOC_MAX else line[:DOC_MAX - 1] + "\u2026"
+
+
+def js_doc(text):
+    """The text of the comment at the top of a JS/TS file (lint pragmas left out)."""
+    m = JS_DOC_RE.match(text)
+    if not m:
+        return ""
+    lines = [l.strip().lstrip("/*").strip() for l in m.group(1).splitlines()]
+    return "\n".join(l.rstrip("*/").strip() for l in lines if l and not DOC_SKIP.match(l))
+
+
+def parse_file(path, data):
+    """(imports, purpose line) of one file. The purpose line is the first line
+    of the module docstring (Python) or of the top comment (JS/TS), or ''.
+    A file with no extension counts only with a python shebang."""
     if path.endswith(JS_EXT):
-        return js_import_names(data.decode("utf-8", "replace"))
+        text = data.decode("utf-8", "replace")
+        return js_import_names(text), doc_line(js_doc(text))
     if not path.endswith(PY_EXT) and not re.match(rb"#![^\n]*python", data):
-        return []
-    return py_imports(data.decode("utf-8", "replace"))
+        return [], ""
+    try:
+        tree = ast.parse(data.decode("utf-8", "replace"))
+    except (SyntaxError, ValueError):
+        return [], ""
+    return tree_imports(tree), doc_line(ast.get_docstring(tree))
+
+
+def raw_imports(path, data):
+    """Imports of one file (see parse_file())."""
+    return parse_file(path, data)[0]
 
 
 # ---------- resolve imports against the file list at one revision ----------

@@ -66,6 +66,7 @@ class Cache:
 
     def __init__(self, cwd=None):
         self.cwd, self.trees, self.graphs, self.imports, self.blobs = cwd, {}, {}, {}, None
+        self.docs = {}  # blob sha -> purpose line, from the same parse as the imports
 
     def tree(self, rev, kind="blob"):
         if (rev, kind) not in self.trees:
@@ -74,8 +75,16 @@ class Cache:
 
     def read(self, path, sha):
         if sha not in self.imports:
-            self.imports[sha] = graph.raw_imports(path, self.blobs.read(sha) or b"")
+            self.imports[sha], self.docs[sha] = graph.parse_file(path, self.blobs.read(sha) or b"")
         return self.imports[sha]
+
+    def doc(self, path, revs):
+        """The purpose line of path at the first rev that has it ('' if not parsed)."""
+        for rev in revs:
+            sha = self.tree(rev).get(path)
+            if sha:
+                return self.docs.get(sha, "")
+        return ""
 
     def graph(self, rev, comp):
         if rev not in self.graphs:
@@ -132,7 +141,8 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
                          gitio.messages(base_rev, head, cwd), known=known)
     return {"range": label or spec, "base": base, "head": head, "files": files, "components": comps, "tickets": tickets,
             "diff": graph.diff(graphs["base"], graphs["head"], changed),
-            "flow": {"edges": flow, "comp": {p: comp(p) for e in flow for p in e}}}
+            "flow": {"edges": flow, "comp": {p: comp(p) for e in flow for p in e},
+                     "doc": {p: cache.doc(p, (head, base_rev)) for e in flow for p in e}}}
 
 
 def fmt_lines(f):

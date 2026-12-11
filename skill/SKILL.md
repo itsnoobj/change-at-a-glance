@@ -42,6 +42,6 @@ core: src/core/**, lib/*.py
 
 Component diagram (`flowchart TD`): each node is `name · N files +A −D`; an edge label is the count of file imports (`2→3` if it changed). A component with no edge is named in the line `Not in diagram (no imports): …` under it.
 
-File flow diagram (`flowchart TD`): the changed files and their direct import neighbours (grey), one subgraph per component; an edge label is the imported names (max 3, then `+k`). Test files are left out and counted in `Tests changed: …`. Max 40 file nodes and 60 edges (the biggest changed files stay). If the two diagrams are too big, the file flow is dropped first.
+File flow diagram (`flowchart TD`): the changed files and their direct import neighbours (grey), one subgraph per component; a node has a small second line with the first line of the file's docstring or top comment; an edge label is the imported names (max 3, then `+k`). Test files are left out and counted in `Tests changed: …`. Max 40 file nodes and 60 edges (the biggest changed files stay). If the two diagrams are too big, the file flow is dropped first.
 
 Import edges come from Python (`ast`) and JS/TS relative imports. Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged.

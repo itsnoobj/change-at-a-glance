@@ -173,6 +173,13 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertEqual(tm.short_names(["a/x.py", "b/a/x.py", "c"]),
                          {"a/x.py": "a/x.py", "b/a/x.py": "b/a/x.py", "c": "c"})
 
+    def test_doc_line_on_node(self):  # review #41
+        m = flow_model([f("a/x.py")], {("a/x.py", "b/y.py"): ("added", ("f",))})
+        m["flow"]["doc"] = {"b/y.py": "Store <of> \"users\""}
+        out = tm.render_flow(m, *tm.flow_view(m)[:2])
+        self.assertIn('["y.py<br/><small>Store #lt;of#gt; #quot;users#quot;</small>"]', out)
+        self.assertIn('["x.py +1 −0"]', out)
+
     def test_names_text(self):
         self.assertEqual(tm.names_text(("a",)), "a")
         self.assertEqual(tm.names_text(("a", "b", "c")), "a, b, c")

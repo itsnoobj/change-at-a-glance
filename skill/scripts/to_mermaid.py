@@ -239,13 +239,15 @@ def render_flow(ch, nodes, edges):
     groups, classes = {}, {k: [] for k in STYLE}
     for p, f in nodes.items():
         groups.setdefault(f["component"] if f else comp.get(p, graph.component(p)), []).append(p)
-    short = short_names(nodes)
+    short, docs = short_names(nodes), ch.get("flow", {}).get("doc", {})
     for name in sorted(groups):
         out.append(f"  subgraph {node_id('s_', name)}[{group_label(name)}]")
         for p in sorted(groups[name]):
             f = nodes[p]
-            text = short[p] + (f" {change.fmt_lines(f)}" if f else "")
-            out.append(f"    {node_id('f_', p)}[{label(text)}]")
+            text = label(short[p] + (f" {change.fmt_lines(f)}" if f else ""))
+            if docs.get(p):  # the purpose line, small, under the name
+                text = text[:-1] + "<br/><small>" + label(docs[p])[1:-1] + '</small>"'
+            out.append(f"    {node_id('f_', p)}[{text}]")
             classes[f["status"] if f else "unchanged"].append(node_id("f_", p))
         out.append("  end")
     styles = {k: [] for k in FLOW_EDGE}

@@ -134,7 +134,7 @@ class TestRender(unittest.TestCase):
     def test_one_graph_parse_per_commit(self):
         r = story_repo(self)
         with mock.patch.object(change.graph, "build", wraps=change.graph.build) as build, \
-                mock.patch.object(change.graph, "raw_imports", wraps=change.graph.raw_imports) as raw:
+                mock.patch.object(change.graph, "parse_file", wraps=change.graph.parse_file) as raw:
             to_history.render("HEAD~4...HEAD", cwd=r.path)
         self.assertEqual(build.call_count, 4)  # base + the last commit of each of the 3 changes
         self.assertEqual(raw.call_count, 3)  # core/db.py, api/app.py twice (2 blob shas)

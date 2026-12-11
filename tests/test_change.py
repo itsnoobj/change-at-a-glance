@@ -107,6 +107,14 @@ class Model(unittest.TestCase):
                                                ("c/u.py", "b/lib.py"): ("unchanged", ("b.lib",))})
         self.assertEqual(ch["flow"]["comp"], {"a/new.py": "a", "b/lib.py": "b", "c/u.py": "c"})
 
+    def test_flow_doc(self):  # review #41: the first docstring line of each flow file, at head (base if removed)
+        r = new_repo(self)
+        r.commit("init", {"a/x.py": '"""Old x."""\nimport b.y\n', "b/y.py": '"""The y store."""\n',
+                          "c/gone.py": '"""Gone soon."""\nimport b.y\n'})
+        r.commit("change", {"a/x.py": '"""New x."""\nimport b.y\nb.y.f\n'}, delete=["c/gone.py"])
+        ch = change.collect("HEAD~1..HEAD", cwd=str(r.path))
+        self.assertEqual(ch["flow"]["doc"], {"a/x.py": "New x.", "b/y.py": "The y store.", "c/gone.py": "Gone soon."})
+
     def test_empty_change_skips_parse(self):  # review #19
         r = new_repo(self)
         r.commit("init", {"a/x.py": "import b.y\n", "b/y.py": ""})

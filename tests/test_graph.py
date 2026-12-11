@@ -190,6 +190,22 @@ class Counts(unittest.TestCase):
                    "w/lib.ts": "", "w/n.ts": ""})
         self.assertEqual(g["files"], {("w/app.ts", "w/lib.ts"): ("Cfg", "get"), ("w/app.ts", "w/n.ts"): ("*",)})
 
+
+class Doc(unittest.TestCase):  # review #41: the purpose line of a file node
+    def test_doc_line(self):
+        d = lambda path, text: graph.parse_file(path, text.encode())[1]
+        self.assertEqual(d("a.py", '"""\n  Git calls: diff, ls-tree.\n\nMore."""\nimport os\n'), "Git calls: diff, ls-tree.")
+        self.assertEqual(d("a.py", "import os\n"), "")
+        self.assertEqual(d("a.py", "def (:\n"), "")
+        self.assertEqual(d("bin/t", '#!/usr/bin/env python3\n"""CLI."""\n'), "CLI.")
+        self.assertEqual(d("a.py", '"""' + "x" * 60 + '"""'), "x" * 44 + "\u2026")
+        self.assertEqual(d("a.ts", "#!/usr/bin/env node\n// eslint-disable\n// HTTP client for the API.\nexport {}\n"),
+                         "HTTP client for the API.")
+        self.assertEqual(d("a.ts", "/**\n * Store of users.\n */\nexport {}\n"), "Store of users.")
+        self.assertEqual(d("a.ts", "export const a = 1 // not a doc\n"), "")
+        self.assertEqual(d("a.md", "# x\n"), "")
+        self.assertEqual(graph.parse_file("a.py", b"import b\n")[0], graph.raw_imports("a.py", b"import b\n"))
+
 class TestFiles(unittest.TestCase):
     def test_is_test(self):
         for p in ("tests/x.py", "a/test/y.js", "src/__tests__/z.ts", "a/test_m.py", "m_test.py",
