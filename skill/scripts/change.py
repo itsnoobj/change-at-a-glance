@@ -6,13 +6,23 @@ import graph
 def collect(spec, cwd=None):
     """Build the change model for a range spec like 'main...HEAD'."""
     base, head, three = gitio.parse_range(spec)
-    gitio.base_commit(base, head, three, cwd)  # checks both revisions
+    base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
+    comp = graph.component
+    trees = {"base": gitio.ls_tree(base_rev, cwd), "head": gitio.ls_tree(head, cwd)}
+    cache = {}
+    with gitio.BlobReader(cwd) as blobs:
+        def read(path, sha):
+            if sha not in cache:
+                cache[sha] = graph.raw_imports(path, blobs.read(sha) or b"")
+            return cache[sha]
+        graphs = {k: graph.build(t, read, comp) for k, t in trees.items()}
     comps = {}
     for f in files:
-        f["component"] = graph.component(f["path"])
+        f["component"] = comp(f["path"])
         comps.setdefault(f["component"], []).append(f)
-    return {"range": spec, "files": files, "components": comps}
+    return {"range": spec, "files": files, "components": comps,
+            "base": graphs["base"], "head": graphs["head"]}
 
 
 def fmt_lines(f):

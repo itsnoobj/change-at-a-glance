@@ -1,0 +1,77 @@
+"""Tests for graph.py: components, import resolution, graph build."""
+import unittest
+
+import graph
+
+
+def build(files):
+    """files: {path: source text} -> graph."""
+    tree = {p: p for p in files}
+    return graph.build(tree, lambda p, sha: graph.raw_imports(p, files[p].encode()))
+
+
+class Components(unittest.TestCase):
+    def test_default(self):
+        self.assertEqual(graph.component("a/b/c.py"), "a")
+        self.assertEqual(graph.component("setup.py"), "(root)")
+
+
+class Python(unittest.TestCase):
+    def test_absolute_and_from(self):
+        g = build({"a/m.py": "import b.x\nfrom c.y import f\nimport os\n",
+                   "b/__init__.py": "", "b/x.py": "", "c/y.py": "def f(): pass\n"})
+        self.assertEqual(g["edges"], {("a", "b"), ("a", "c")})
+        self.assertEqual(g["nodes"], {"a", "b", "c"})
+
+    def test_submodule_name_and_prefix(self):
+        g = build({"a/m.py": "from b import x\nimport c.d.e\n", "b/x.py": "", "c/d.py": ""})
+        self.assertEqual(g["edges"], {("a", "b"), ("a", "c")})
+
+    def test_relative(self):
+        files = {"p/sub/m.py": "from . import s\nfrom .. import t\nfrom ..q import r\nfrom . import nothing\n",
+                 "p/sub/s.py": "", "p/t.py": "", "p/q.py": "", "p/sub/__init__.py": ""}
+        tree = set(files)
+        imps = graph.py_imports(files["p/sub/m.py"])
+        got = graph.resolve("p/sub/m.py", imps, tree)
+        self.assertEqual(got, {"p/sub/s.py", "p/t.py", "p/q.py", "p/sub/__init__.py"})
+
+    def test_src_layout_and_script_dir(self):
+        g = build({"tools/run.py": "import pkg.core\nimport helper\n", "src/pkg/core.py": "",
+                   "tools/helper.py": ""})
+        self.assertEqual(g["edges"], {("tools", "src")})
+
+    def test_syntax_error_ignored(self):
+        self.assertEqual(graph.py_imports("def (:\n"), [])
+        self.assertEqual(graph.py_imports("x = 1\0"), [])
+
+
+class JS(unittest.TestCase):
+    SRC = """import a from './a'
+import { b,
+  c } from "../lib/b";
+export * from '../lib/c.js'
+import '../style/x'
+const d = require('../lib/d')
+const e = await import('../lib/e')
+import React from 'react'
+const outside = require('../../../etc')
+"""
+
+    def test_regex(self):
+        self.assertEqual(graph.js_imports(self.SRC),
+                         ["./a", "../lib/b", "../lib/c.js", "../style/x", "../lib/d", "../lib/e",
+                          "../../../etc"])
+
+    def test_resolve(self):
+        g = build({"web/app.ts": self.SRC, "web/a.tsx": "", "lib/b.ts": "", "lib/c.js": "",
+                   "lib/d/index.js": "", "lib/e.mjs": "", "style/x.css": "", "README.md": ""})
+        self.assertEqual(g["edges"], {("web", "lib")})
+        self.assertIn("(root)", g["nodes"])
+
+    def test_no_self_edges(self):
+        g = build({"a/x.js": "import y from './y'", "a/y.js": ""})
+        self.assertEqual(g["edges"], set())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -63,5 +63,17 @@ class Diff(Base):
         self.assertIn("flowchart LR", p.stdout)
 
 
+class Edges(unittest.TestCase):
+    def test_dod_s1_2(self):
+        r = new_repo(self)
+        r.commit("init", {"b/lib.py": "def f(): pass\n", "a/__init__.py": ""})
+        r.commit("use b", {"a/app.py": "from b.lib import f\n"})
+        with chdir(r.path):
+            code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
+        self.assertEqual(code, 0, err)
+        self.assertIn("c_a --> c_b", out)
+        self.assertIn('c_b["b"]', out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,12 +21,12 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     - [x] ▫️ 🟢 T1.1.1 git numstat reader (handles renames, binary `-`)
     - [x] ▫️ 🟢 T1.1.2 path → component (top folder; root files → `(root)`)
     - [x] ▫️ 🟢 T1.1.3 Mermaid renderer with stable sort and safe IDs
-  - [ ] 📘 🟡 **S1.2 Architecture edges from imports at a revision** — component → component edges from Python `ast` and JS/TS import regex
+  - [x] 📘 🟢 **S1.2 Architecture edges from imports at a revision** — component → component edges from Python `ast` and JS/TS import regex
     > dod: test repo with `a/` importing `b/` shows edge `a --> b`
-    - [ ] ▫️ ⚪ T1.2.1 list files and read content at a rev (`git ls-tree`, `git cat-file --batch`)
-    - [ ] ▫️ ⚪ T1.2.2 Python import resolver (ast, relative imports)
-    - [ ] ▫️ ⚪ T1.2.3 JS/TS import resolver (regex, relative paths, index files)
-  - [ ] 📘 ⚪ **S1.3 Graph diff with colors** — added green, removed red, changed yellow, unchanged grey — blocked by: S1.2
+    - [x] ▫️ 🟢 T1.2.1 list files and read content at a rev (`git ls-tree`, `git cat-file --batch`)
+    - [x] ▫️ 🟢 T1.2.2 Python import resolver (ast, relative imports)
+    - [x] ▫️ 🟢 T1.2.3 JS/TS import resolver (regex, relative paths, index files)
+  - [ ] 📘 🟡 **S1.3 Graph diff with colors** — added green, removed red, changed yellow, unchanged grey — blocked by: S1.2
     > dod: adding a component and a new import edge shows a green node and a green edge; deleting one shows red
     - [ ] ▫️ ⚪ T1.3.1 diff two graphs (nodes + edges)
     - [ ] ▫️ ⚪ T1.3.2 classDef + linkStyle colors, legend

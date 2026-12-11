@@ -101,3 +101,47 @@ def numstat(base, head, three_dot, cwd=None):
     """Changed files between base and head (merge base for three_dot)."""
     sep = "..." if three_dot else ".."
     return parse_numstat(git(["diff", "--numstat", "-M", f"{base}{sep}{head}", "--"], cwd))
+
+
+def ls_tree(rev, cwd=None):
+    """{path: blob sha} of all files at rev (no submodules)."""
+    out = {}
+    for rec in git(["ls-tree", "-r", "-z", rev], cwd).split("\0"):
+        meta, _, path = rec.partition("\t")
+        parts = meta.split()
+        if len(parts) == 3 and parts[1] == "blob":
+            out[path] = parts[2]
+    return out
+
+
+class BlobReader:
+    """One `git cat-file --batch` process that serves many blobs by sha."""
+
+    def __init__(self, cwd=None):
+        try:
+            self.p = subprocess.Popen(["git", "cat-file", "--batch"], cwd=cwd,
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL)
+        except OSError as e:
+            raise GitError(f"cannot run git: {e}") from None
+
+    def read(self, sha):
+        """Bytes of the blob, or None if git does not have it."""
+        self.p.stdin.write(sha.encode() + b"\n")
+        self.p.stdin.flush()
+        head = self.p.stdout.readline().split()
+        if len(head) != 3:
+            return None
+        data = self.p.stdout.read(int(head[2]))
+        self.p.stdout.read(1)  # the newline after the content
+        return data
+
+    def close(self):
+        self.p.stdin.close()
+        self.p.wait()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

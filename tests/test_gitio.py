@@ -57,3 +57,12 @@ class WithRepo(unittest.TestCase):
         self.r.git("update-ref", "refs/remotes/origin/main", "main")
         self.assertEqual(gitio.default_range(self.cwd), "origin/main...HEAD")
         self.assertEqual(gitio.toplevel(self.cwd), self.cwd)
+
+    def test_tree_and_blobs(self):
+        tree = gitio.ls_tree("feat", self.cwd)
+        self.assertEqual(sorted(tree), ["README", "a/x.py", "b/y.py"])
+        with gitio.BlobReader(self.cwd) as r:
+            self.assertEqual(r.read(tree["a/x.py"]), b"1\n3\n4\n")
+            self.assertEqual(r.read(tree["README"]), b"r\n")
+            self.assertIsNone(r.read("0" * 40))
+            self.assertEqual(r.read(tree["b/y.py"]), b"y\n")

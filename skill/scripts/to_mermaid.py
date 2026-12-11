@@ -48,6 +48,12 @@ def render(ch):
             k = len(files) - MAX_FILES
             out.append(f"    {cid}_more[{label(f'… +{k} more files')}]")
         out.append("  end")
+    touched = set(comps)
+    edges = sorted(e for e in ch.get("head", {}).get("edges", ()) if touched & set(e))
+    for name in sorted({c for e in edges for c in e} - touched):
+        out.append(f"  {comp_id(name)}[{label(name)}]")
+    for a, b in edges:
+        out.append(f"  {comp_id(a)} --> {comp_id(b)}")
     return "\n".join(out) + "\n"
 
 
