@@ -372,6 +372,9 @@ def file_diff(base, head, changed, renames=None, gone=()):
         s = ("added" if nb is None else "removed" if nh is None else
              "changed" if nb != nh else "unchanged")
         names = nb if nh is None else nh
+        if s == "changed":  # show what changed on the link: +new −gone
+            names = (tuple("+" + n for n in sorted(set(nh) - set(nb)))
+                     + tuple("\u2212" + n for n in sorted(set(nb) - set(nh)))) or nh
         if s == "removed" and e[0] not in changed and e[1] in gone:
             names = ("unresolved: " + names[0],) + names[1:]
         out[e] = (s, names)

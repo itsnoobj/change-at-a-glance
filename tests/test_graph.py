@@ -221,10 +221,14 @@ class TestFiles(unittest.TestCase):
         head = {("a.py", "b.py"): ("f", "g"), ("a.py", "e.py"): ("e",), ("x.py", "y.py"): ("h",),
                 ("new.py", "b.py"): ("f",), ("tests/t.py", "a.py"): ("a", "b"), ("a.py", "d.py"): ("k",)}
         d = graph.file_diff(base, head, {"a.py", "new.py"}, {"old.py": "new.py"})
-        self.assertEqual(d, {("a.py", "b.py"): ("changed", ("f", "g")), ("a.py", "c.py"): ("removed", ("g",)),
+        self.assertEqual(d, {("a.py", "b.py"): ("changed", ("+g",)), ("a.py", "c.py"): ("removed", ("g",)),
                              ("a.py", "d.py"): ("unchanged", ("k",)), ("a.py", "e.py"): ("added", ("e",)),
                              ("new.py", "b.py"): ("unchanged", ("f",))})
 
+
+    def test_changed_edge_shows_name_delta(self):  # amber edge: +new −gone names
+        d = graph.file_diff({("a.py", "b.py"): ("f", "g")}, {("a.py", "b.py"): ("f", "h", "i")}, {"a.py"})
+        self.assertEqual(d, {("a.py", "b.py"): ("changed", ("+h", "+i", "\u2212g"))})
 
     def test_unresolved_import(self):  # review #35: the target is deleted, the importer did not change
         base = {("a/y.py", "b/old.py"): ("f", "g"), ("a/x.py", "b/old.py"): ("f",)}

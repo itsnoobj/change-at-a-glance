@@ -103,7 +103,7 @@ class Model(unittest.TestCase):
                             "tests/t.py": "import b.lib\nimport a.new\n"},
                  rename=[("a/old.py", "a/new.py")])
         ch = change.collect("HEAD~1..HEAD", cwd=str(r.path))
-        self.assertEqual(ch["flow"]["edges"], {("a/new.py", "b/lib.py"): ("changed", ("f", "g")),
+        self.assertEqual(ch["flow"]["edges"], {("a/new.py", "b/lib.py"): ("changed", ("+g",)),
                                                ("c/u.py", "b/lib.py"): ("unchanged", ("b.lib",))})
         self.assertEqual(ch["flow"]["comp"], {"a/new.py": "a", "b/lib.py": "b", "c/u.py": "c"})
 

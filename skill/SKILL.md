@@ -60,4 +60,4 @@ api: src/api/**
 core: src/core/**, lib/*.py
 ```
 
-Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged neighbor. Component edge label = count of file imports (`2→3` if it changed). File flow edge label = imported names. Test files are left out of the file flow and counted in `Tests changed: …`.
+Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged neighbor. Component edge label = count of file imports (`2→3` if it changed). File flow edge label = imported names; on an amber edge, the change: `+new −gone`. Test files are left out of the file flow and counted in `Tests changed: …`.
