@@ -20,7 +20,8 @@ EDGE = {"added": "stroke:#059669,stroke-width:3px",
 ARROW = {"added": "==>", "removed": "-.->"}
 MARK = {"added": "NEW", "removed": "REMOVED"}
 KEY = ("Architecture from arch.map. Arrow A → B: A uses B. Yellow = changed · grey = unchanged"
-       " neighbour · green = new (thick arrow) · red dashed = removed · +N −M: lines changed.")
+       " neighbour · green = new (thick arrow) · red dashed = removed · +N −M: lines changed"
+       " · not in model: an import that arch.map has no edge for.")
 
 
 def has_model(ch):
@@ -65,6 +66,8 @@ def view(ch, hide_grey=False, keep=None):
     for a, b in keys:
         s = found[a, b]
         text = model["edges"].get((a, b)) or count_text(s, counts.get((a, b)))
+        if (a, b) not in model["edges"] and s != "removed":
+            text = (text + " · " if text else "") + "not in model"
         if s in MARK:
             text = f"{MARK[s]}: {text}" if text else MARK[s]
         edges.append((a, b, s, text))

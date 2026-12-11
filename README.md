@@ -182,7 +182,7 @@ This repo has its own [`arch.map`](arch.map).
 
 ### The architecture model (C4 style)
 
-`arch.map` can also hold a small [C4](https://c4model.com)-style model: a person, the software system, its components, the external systems, and a verb on each arrow. If it has `component` lines, the component diagram uses the model. Each box shows its name, `[type]`, one line of responsibility, and `+N −M` if it changed. A new arrow is thick green with `NEW:`. A removed one is red and dashed with `REMOVED:`.
+`arch.map` can also hold a small [C4](https://c4model.com)-style model: a person, the software system, its components, the external systems, and a verb on each arrow. If it has `component` lines, the component diagram uses the model. Each box shows its name, `[type]`, one line of responsibility, and `+N −M` if it changed. A new arrow is thick green with `NEW:`. A removed one is red and dashed with `REMOVED:`. An import that has no `edge` line in the model says `not in model`: the change may not follow the architecture, or the model needs the edge.
 
 ```text
 system vchange | vchange

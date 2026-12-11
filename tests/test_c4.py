@@ -93,7 +93,8 @@ class Render(unittest.TestCase):
         self.assertIn(f'{C("old")}["<b>Old part</b> · REMOVED', out)
         self.assertIn(f'  {C("old")} -.->|"REMOVED: old post"| {gh}', out)
         self.assertIn(f'  {C("old")} -.->|"REMOVED: 1 import"| {C("core")}', out)
-        self.assertIn(f'  {C("core")} ==>|"NEW: 1 import"| {C("x")}', out)
+        # S9.5: an import that the model has no edge for says so (was it built the right way?)
+        self.assertIn(f'  {C("core")} ==>|"NEW: 1 import · not in model"| {C("x")}', out)
         self.assertIn(f'  {C("core")} -->|"stores"| {db}', out)
         self.assertIn(f'  {db}[("<b>Database</b><br/><small>[External]</small>")]', out)
         self.assertIn(f'  {C("x")}["<b>x</b> · NEW<br/><small>[Component]</small>"]', out)  # not in the model
