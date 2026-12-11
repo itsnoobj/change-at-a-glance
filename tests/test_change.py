@@ -1,5 +1,6 @@
 """Tests for change.py: the change model, ticket IDs, summary."""
 import unittest
+from unittest import mock
 
 from _util import new_repo
 import change
@@ -92,6 +93,18 @@ class Model(unittest.TestCase):
         ch = change.collect("HEAD~2..HEAD~1", cwd=str(r.path))
         self.assertEqual((ch["files"][0]["status"], ch["files"][0]["submodule"]), ("added", (None, old)))
         self.assertIn(f'"vendor/sub\u00a0submodule\u00a0{old[:7]}"', to_mermaid.render(ch))
+
+
+    def test_empty_change_skips_parse(self):  # review #19
+        r = new_repo(self)
+        r.commit("init", {"a/x.py": "import b.y\n", "b/y.py": ""})
+        r.commit("empty")
+        with mock.patch.object(change.graph, "build") as build, \
+                mock.patch.object(change.gitio, "BlobReader") as blobs:
+            ch = change.collect("HEAD~1..HEAD", cwd=str(r.path))
+        build.assert_not_called()
+        blobs.assert_not_called()
+        self.assertEqual((ch["files"], ch["diff"]), ([], {"nodes": {}, "edges": {}}))
 
 
 if __name__ == "__main__":

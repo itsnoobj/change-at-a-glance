@@ -43,15 +43,19 @@ def collect(spec, cwd=None, branch=None, label=None):
     base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
     comp = graph.mapper(load_archmap(cwd))
-    trees = {"base": gitio.ls_tree(base_rev, cwd), "head": gitio.ls_tree(head, cwd)}
-    subs = {"base": gitio.ls_tree(base_rev, cwd, "commit"), "head": gitio.ls_tree(head, cwd, "commit")}
-    cache = {}
-    with gitio.BlobReader(cwd) as blobs:
-        def read(path, sha):
-            if sha not in cache:
-                cache[sha] = graph.raw_imports(path, blobs.read(sha) or b"")
-            return cache[sha]
-        graphs = {k: graph.build(t, read, comp) for k, t in trees.items()}
+    trees = subs = {"base": {}, "head": {}}
+    if files:  # an empty change needs no parse of the whole repo
+        trees = {"base": gitio.ls_tree(base_rev, cwd), "head": gitio.ls_tree(head, cwd)}
+        subs = {"base": gitio.ls_tree(base_rev, cwd, "commit"), "head": gitio.ls_tree(head, cwd, "commit")}
+        cache = {}
+        with gitio.BlobReader(cwd) as blobs:
+            def read(path, sha):
+                if sha not in cache:
+                    cache[sha] = graph.raw_imports(path, blobs.read(sha) or b"")
+                return cache[sha]
+            graphs = {k: graph.build(t, read, comp) for k, t in trees.items()}
+    else:
+        graphs = {k: {"nodes": set(), "edges": set()} for k in ("base", "head")}
     comps, changed = {}, set()
     for f in files:
         f["component"] = comp(f["path"])
