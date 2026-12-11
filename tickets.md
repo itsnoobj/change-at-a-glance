@@ -50,9 +50,9 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   > dod: `install.sh` puts `vchange` on PATH; tests ≥ 90% line coverage; CI on Python 3.10 and 3.13
   - [x] 📘 🟢 **S3.1 Skill + install.sh** — agent reads only a 1-line summary
     > dod: `./install.sh` then `vchange --help` works; `--uninstall` removes it
-  - [ ] 📘 🟡 **S3.2 Tests and CI** — one test file per script, coverage ≥ 90%
+  - [x] 📘 🟢 **S3.2 Tests and CI** — one test file per script, coverage ≥ 90%
     > dod: `python3 -m unittest` green; coverage report ≥ 90%
-  - [ ] 📘 ⚪ **S3.3 Layered README with a real screenshot** — 10 s → 1 min → 5 min
+  - [ ] 📘 🟡 **S3.3 Layered README with a real screenshot** — 10 s → 1 min → 5 min
     > dod: README shows a PNG of a rendered change diagram
 
 - [ ] 🏔️ ⚪ **E4 Devil's advocate review** — an independent agent attacks the design and the code; fix what is real

@@ -1,0 +1,19 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # vchange reads git history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install coverage  # dev only; the scripts use the standard library
+      - run: coverage run -m unittest discover -s tests -v  # includes tests/test_install.py
+      - run: coverage report  # fail_under is in .coveragerc
+      - run: python skill/scripts/vchange diff HEAD~1..HEAD | head -1
