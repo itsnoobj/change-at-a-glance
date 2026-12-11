@@ -60,7 +60,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [x] 📘 🟢 **S4.1 Review and fix** — correctness, token cost, determinism, big-repo speed — blocked by: S1.3
     > dod: `docs/review.md` exists with a status per finding
 
-- [ ] 🏔️ 🟡 **E5 Split outputs: arch diagram and side-by-side file diff** — two files per range in their own folder
+- [x] 🏔️ 🟢 **E5 Split outputs: arch diagram and side-by-side file diff** — two files per range in their own folder
   > scope: `vchange report <range>` writes `.vchange/<base7>...<head7>/arch.md` + `files.html` · not: changes to `vchange pr` body format beyond using the new arch diagram
   > invariant: stdlib only · deterministic · line 1 of stdout is the summary
   > dod: on this repo, `vchange report 35a8427...21825ef` writes both files; arch.md renders in `mo` with component nodes only; files.html shows a GitHub-style split diff
@@ -70,5 +70,16 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: files.html for the E2 range shows `hosts.py` all green on the right and `to_mermaid.py` with one red and one green line side by side
   - [x] 📘 🟢 **S5.3 `vchange report` writes the folder** — `.vchange/` is git-excluded via `.git/info/exclude`; prints summary + 2 paths
     > dod: running twice gives byte-identical files; `git status` stays clean
-  - [ ] 📘 ⚪ **S5.4 Devil's advocate pass on E5** — independent review; findings appended to `docs/review.md`
+  - [x] 📘 🟢 **S5.4 Devil's advocate pass on E5** — independent review; findings appended to `docs/review.md`
     > dod: each new finding fixed or answered — blocked by: S5.3
+
+- [ ] 🏔️ ⚪ **E6 History: architecture + files for each change** — one Markdown page, one section per change, each compared to the change before it
+  > scope: `vchange history <range> [--by ticket|commit]` writes `.vchange/history.md` · not: line-level code diff (owner: "files is enough")
+  > invariant: stdlib only · Markdown + Mermaid only (no custom HTML) · deterministic
+  > dod: `vchange history f2da993...HEAD` on this repo writes history.md; `mo` shows one section per story with a colored arch diagram and a file table
+  - [ ] 📘 ⚪ **S6.1 Group commits into changes** — by first ticket ID in the subject (consecutive commits merge); no ID → own section; `--by commit` → one per commit
+    > dod: this repo gives sections S1.1 … S5.4 in order, plus "Plan" commits as their own sections
+  - [ ] 📘 ⚪ **S6.2 history.md renderer** — per section: heading, compared-to line, summary, Mermaid arch diff, file table
+    > dod: each section's diagram compares its last commit with the previous section's last commit; renders with mmdc
+  - [ ] 📘 ⚪ **S6.3 Remove the line-level diff page** — `files.html` and `udiff.py` go; `report` writes `arch.md` with the file table
+    > dod: no `files.html` written; tests ≥ 90% coverage; README and SKILL.md updated
