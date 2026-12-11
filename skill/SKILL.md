@@ -22,7 +22,7 @@ The diagram is made by a script from git. Do not read the diagram text. Line 1 o
 - Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master` as base.
 - `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
 - `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, component diagram) and `files.html` (side-by-side diff, self-contained) in the repo root. `.vchange/` goes in `.git/info/exclude`.
-- `vchange diff`, `pr` and `mr` put a file table (max 50 rows) under the diagram.
+- `vchange diff`, `pr` and `mr` put a file table under the diagram: biggest files first, max 50 rows.
 - Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · Tickets: S1.2, T1.2.3`.
 - Exit 1 = git, gh, or glab error. Exit 2 = bad usage. The error is one line on stderr.
 

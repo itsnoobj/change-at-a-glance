@@ -119,8 +119,13 @@ def md_file(f):
 
 
 def table(ch, cap=MAX_ROWS):
-    """A Markdown table of the changed files ('' if none), in diagram order, max cap rows."""
-    rows = [(c, f) for c, files in change.groups(ch) for f in files]
+    """A Markdown table of the changed files ('' if none), max cap rows.
+
+    Biggest first (lines changed, descending), then by path, so a cap never
+    hides a big file behind many small ones. The "more" row counts the rest.
+    """
+    rows = sorted(((c, f) for c, files in change.groups(ch) for f in files),
+                  key=lambda r: (-size(r[1]), r[1]["path"], r[1]["old"]))
     if not rows:
         return ""
     out = ["| component | file | +/− |", "|---|---|---|"]

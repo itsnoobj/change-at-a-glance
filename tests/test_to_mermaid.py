@@ -70,10 +70,10 @@ class Table(unittest.TestCase):
         out = tm.table(model(files))
         self.assertEqual(out.splitlines(), [
             "| component | file | +/− |", "|---|---|---|",
+            "| b\\_x | `b/z.py` | +3 \u22122 |",
             "| a | `a/o*ld.py` \u2192 `a/n\\|ew.py` | +1 \u22120 |",
             "| a | `a/sub` | submodule 1111111\u21922222222 |",
-            "| a | `a/x.bin` | binary |",
-            "| b\\_x | `b/z.py` | +3 \u22122 |"])
+            "| a | `a/x.bin` | binary |"])
         self.assertEqual(tm.table(model([])), "")
         self.assertEqual(tm.md_code("a`b``c"), "```a`b``c```")
         self.assertEqual(tm.md_code("`x\ny"), "`` `x y ``")
@@ -83,6 +83,17 @@ class Table(unittest.TestCase):
         rows = tm.table(model(files)).splitlines()
         self.assertEqual(len(rows), 2 + 50 + 1)
         self.assertEqual(rows[-1], "| … | +10 more files | +10 −10 |")
+
+    def test_table_cap_keeps_big_files(self):  # review #24: biggest first, then by path
+        files = [f(f"a/t{i:02}.txt") for i in range(60)] + [f("z/core.py", a=900, d=1)]
+        rows = tm.table(model(files)).splitlines()
+        self.assertEqual(rows[2], "| z | `z/core.py` | +900 \u22121 |")
+        self.assertEqual(rows[3], "| a | `a/t00.txt` | +1 \u22120 |")
+        self.assertEqual(rows[-1], "| … | +11 more files | +11 \u22120 |")
+        shown = [r for r in rows[2:-1]]
+        self.assertEqual(len(shown), 50)
+        self.assertEqual(len(set(shown)), 50)
+        self.assertNotIn("a/t49.txt", "\n".join(shown))  # t49..t59 are only in the "more" row
 
     def test_markdown_with_table(self):
         out = tm.markdown(model([f("a/x.py")]), files=True)

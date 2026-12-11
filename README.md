@@ -75,7 +75,7 @@ flowchart LR
 ~~~
 
 - Line 1 is the summary. Agents read only this line. Every command prints it as line 1 (`report` and `open` print the `arch.md` path on line 2 and the `files.html` path on line 3, `--dry-run` prints the new body after it). `vchange diff | head -1` exits 0 with no error.
-- `vchange diff`, `vchange pr` and `vchange mr` put a table of the changed files under the diagram (max 50 rows, then `+K more files`). A PR body cannot hold the side-by-side diff.
+- `vchange diff`, `vchange pr` and `vchange mr` put a table of the changed files under the diagram. The biggest files (lines changed) come first, then the rows go by path. The table has max 50 rows, then `+K more files`. A PR body cannot hold the side-by-side diff.
 - Ticket IDs (`E1`, `S1.2`, `T1.2.3`) come from the head branch name and the commit messages. If `tickets.md` exists at head, only IDs in it count. If not, an ID must have a dot (`S1.2`, not `S3`), because `S3`, `E2`, `T4` are common words. They connect the change to the stories in a [tickets-at-a-glance](https://github.com/itsnoobj/tickets-at-a-glance) `tickets.md`.
 - GitHub and GitLab show the Mermaid block as a picture. No image host is necessary.
 
