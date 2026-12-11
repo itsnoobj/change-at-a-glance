@@ -118,7 +118,7 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertNotIn("test", out)
         self.assertEqual(len(tm.EDGE_RE.findall(out)), 4)
         md = tm.flow_md(m)
-        self.assertTrue(md.startswith(tm.FLOW_KEY + "\n\n```mermaid\nflowchart TD\n"))  # review #42
+        self.assertTrue(md.startswith(tm.FLOW_KEY + "\n\n```mermaid\n" + tm.INIT + "\nflowchart TD\n"))  # review #42
         self.assertEqual(tm.FLOW_KEY, "Arrow A → B: A imports B. Label: what A uses from B. Yellow = changed in"
                          " this change · grey = unchanged neighbour · green = new import · red dashed = removed import.")
         self.assertTrue(md.endswith("```\n\nNot in diagram (no imports): tickets.md +2 −2\n\n"
@@ -142,16 +142,20 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertTrue(notes[0].endswith("b/n09.md +1 −0 · +2 more +2 −0"))
         self.assertEqual(tm.flow_view(m), tm.flow_view(m))  # deterministic
 
-    def test_cap_holds_for_a_hub(self):  # review #32: one file with 80 importers
+    def test_cap_holds_for_a_hub(self):  # review #32, S9.6: one file with 80 importers
         edges = {(f"app/m{i:02}.py", "lib/util.py"): ("unchanged", ("f",)) for i in range(80)}
         edges["app/new.py", "lib/util.py"] = ("added", ("g",))
         m = flow_model([f("lib/util.py")], edges)
         nodes, shown, notes = tm.flow_view(m)
-        self.assertEqual(len(nodes), 40)
-        self.assertIn("app/new.py", nodes)  # a changed edge first
-        self.assertIn("app/m00.py", nodes)
-        self.assertNotIn("app/m38.py", nodes)
-        self.assertEqual(notes, ["Not shown: 42 more files that import or are imported by lib/util.py."])
+        self.assertEqual(sorted(p for p in nodes if not tm.is_group(p)),
+                         ["app/m00.py", "app/m01.py", "app/new.py", "lib/util.py"])  # a changed edge first
+        g = tm.group_key("app", "in", "lib/util.py")
+        self.assertEqual(nodes[g], 78)
+        self.assertIn(((g, "lib/util.py"), ("unchanged", ("+78",))), shown)
+        self.assertEqual(notes, [])
+        out = tm.render_flow(m, nodes, shown)
+        self.assertIn(f'    {tm.node_id("g_", g)}["app · 78 files"]\n', out)
+        self.assertIn(f'  {tm.node_id("g_", g)} -->|"+78"| {tm.node_id("f_", "lib/util.py")}\n', out)
 
     def test_edge_cap(self):  # review #33: 30 files that import each other
         files = [f(f"p/m{i:02}.py", a=100 - i) for i in range(30)]
@@ -163,7 +167,40 @@ class Flow(unittest.TestCase):  # S7.2
         edges.update({(f"a/m{i:02}.py", f"a/m{j:02}.py"): ("unchanged", ("g",)) for i in range(39) for j in range(i)})
         nodes, shown, notes = tm.flow_view(flow_model([f("lib/hub.py")], edges))
         self.assertLessEqual(len(shown), tm.MAX_FLOW_EDGES)
-        self.assertTrue(notes[0].startswith("Not shown: "))
+        self.assertEqual(nodes[tm.group_key("a", "in", "lib/hub.py")], 36)  # S9.6: 3 shown, 36 in a group
+
+    def test_neighbour_cap(self):  # S9.6: max 3 grey neighbours per changed file, the rest per component
+        edges = {(f"app/m{i:02}.py", "lib/hub.py"): ("unchanged", ("f",)) for i in range(30)}
+        edges.update({(f"web/w{i}.py", "lib/hub.py"): ("added", ("f",)) for i in range(10)})
+        edges.update({("lib/hub.py", f"vendor/v{i}.py"): ("unchanged", ("v",)) for i in range(2)})
+        edges["web/w0.py", "lib/hub.py"] = ("unchanged", ("f",))
+        m = flow_model([f("lib/hub.py"), f("app/m00.py")], edges)
+        nodes, shown, notes = tm.flow_view(m)
+        grey = [p for p, v in nodes.items() if v is None]
+        self.assertEqual(grey, ["web/w1.py", "web/w2.py", "web/w3.py"])  # changed edges first
+        self.assertEqual({p: n for p, n in nodes.items() if tm.is_group(p)},
+                         {tm.group_key("app", "in", "lib/hub.py"): 29, tm.group_key("vendor", "out", "lib/hub.py"): 2,
+                          tm.group_key("web", "in", "lib/hub.py"): 7})
+        labels = {e: v for e, v in shown if tm.is_group(e[0]) or tm.is_group(e[1])}
+        self.assertEqual(labels[tm.group_key("web", "in", "lib/hub.py"), "lib/hub.py"], ("changed", ("+7",)))
+        self.assertEqual(labels["lib/hub.py", tm.group_key("vendor", "out", "lib/hub.py")], ("unchanged", ("+2",)))
+        out = tm.render_flow(m, nodes, shown)
+        app = tm.node_id("g_", tm.group_key("app", "in", "lib/hub.py"))
+        self.assertIn(f'    {app}["app · 29 files"]\n', out)  # in the app subgraph (m00 is there)
+        vend = tm.node_id("g_", tm.group_key("vendor", "out", "lib/hub.py"))
+        self.assertIn(f'\n  {vend}["vendor · 2 files"]\n', out)  # no vendor file node: no subgraph
+        self.assertRegex(out, rf"\n  class [^\n]*{app}[^\n]* unchanged\n")
+
+    def test_rank_guard(self):  # S9.6: a rank with more than 8 nodes -> flowchart LR
+        wide = "flowchart TD\n" + "".join(f"  f_{i}[\"x\"]\n" for i in range(10)) \
+            + "".join(f"  f_h -->|\"a\"| f_{i}\n" for i in range(9)) + "  f_9 ==> f_h\n"
+        self.assertEqual(tm.max_rank(wide), 9)
+        self.assertTrue(tm.shape(wide).startswith("flowchart LR\n"))
+        narrow = "flowchart TD\n  f_a --> f_b\n  f_b --> f_c\n  f_c --> f_a\n"  # a cycle is OK
+        self.assertEqual(tm.max_rank(narrow), 1)
+        self.assertEqual(tm.shape(narrow), narrow)
+        self.assertEqual(tm.fence(narrow), "```mermaid\n" + tm.INIT + "\n" + narrow + "```")
+        self.assertEqual(tm.INIT, '%%{init: {"flowchart": {"useMaxWidth": false}}}%%')
 
     def test_same_file_names(self):  # review #34: three __init__.py in one component
         edges = {("api/main.py", f"api/{d}/__init__.py"): ("added", ("X",)) for d in ("users", "orders")}

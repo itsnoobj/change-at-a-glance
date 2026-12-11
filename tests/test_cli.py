@@ -199,7 +199,7 @@ class Edges(unittest.TestCase):
         with chdir(r.path):
             code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
         self.assertEqual(code, 0, err)
-        self.assertIn("```mermaid\nflowchart TD\n", out)
+        self.assertIn("```mermaid\n%%{init: {\"flowchart\": {\"useMaxWidth\": false}}}%%\nflowchart TD\n", out)
         self.assertIn(f'{C("a")} -->|"1"| {C("b")}', out)
         self.assertIn(f'{C("b")}["b"]', out)
 

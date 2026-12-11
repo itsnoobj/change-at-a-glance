@@ -156,7 +156,7 @@ def markdown(ch, text):
     the Tests/Docs components. text: from to_mermaid.fit()."""
     model = ch["model"]
     nodes, _, _ = view(ch, *ch.get("view", (False, None)))
-    out = [KEY, "```mermaid\n" + text + "```"] if nodes else ["No changed component in the architecture model."]
+    out = [KEY, tm.fence(text)] if nodes else ["No changed component in the architecture model."]
     hidden = [(model["components"][c]["name"], ch["components"].get(c, []))
               for c in model["components"] if graph.is_hidden(model, c)]
     note = tm.not_shown(hidden, why="tests, docs")

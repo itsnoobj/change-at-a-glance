@@ -122,3 +122,5 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: `vchange pr 1` updates PR #1; the body has no `| component | file |` table
   - [ ] 📘 ⚪ **S9.5 Devil's advocate pass on E9** — independent review; fix what is real — blocked by: S9.4
     > dod: findings in local notes; each fixed or answered
+  - [x] 📘 🟢 **S9.6 Diagrams stay readable on big changes** — max 3 grey neighbours per changed file, the rest grouped per component (`<component> · K files`, edge `+K`); a rank with more than 8 nodes switches the diagram to `flowchart LR`; every block starts with `useMaxWidth: false`; same guard for the component/C4 diagram
+    > dod: a test repo with 1 hub file that 40 files import and 5 changed files renders with mmdc, and the PNG text is readable at 100% zoom

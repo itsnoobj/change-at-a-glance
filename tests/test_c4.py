@@ -106,7 +106,7 @@ class Render(unittest.TestCase):
 
     def test_markdown(self):
         md = tm.components_md(sample(), tm.fit(sample()))
-        self.assertTrue(md.startswith(to_c4.KEY + "\n\n```mermaid\nflowchart TD\n"))
+        self.assertTrue(md.startswith(to_c4.KEY + "\n\n```mermaid\n" + tm.INIT + "\nflowchart TD\n"))
         self.assertIn("\n```\n\nNot in diagram (tests, docs): Tests +9 −0 · Docs +2 −2\n", md)
         empty = ch_of([f("tests/t.py", "tests")], {"tests": "changed"}, {})
         md = tm.components_md(empty, tm.fit(empty))
