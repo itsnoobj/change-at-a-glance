@@ -189,6 +189,15 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertIn("files in A import files in B", tm.COMP_KEY)
         self.assertNotIn("Arrow", tm.components_md(model([f("a/x.py")]), "x"))
 
+    def test_moved_file(self):  # review #36
+        files = [f("c/util.py", a=0, old="a/util.py"), f("a/new.py", a=0, old="a/old.py"), f("c/z.py", a=0, old="a/y.py")]
+        edges = {("a/x.py", p["path"]): ("unchanged", ("f",)) for p in files}
+        m = flow_model(files, edges)
+        out = tm.render_flow(m, *tm.flow_view(m)[:2])
+        for text in ("util.py +0 −0 ← a/", "new.py +0 −0 ← old.py", "z.py +0 −0 ← a/y.py"):
+            self.assertIn(f'["{text}"]', out)
+        self.assertEqual(tm.moved(f("c/r.py", old="r.py")), " ← ./")
+
     def test_names_text(self):
         self.assertEqual(tm.names_text(("a",)), "a")
         self.assertEqual(tm.names_text(("a", "b", "c")), "a, b, c")

@@ -235,6 +235,19 @@ def short_names(paths):
     return out
 
 
+def moved(f):
+    """' ← a/' (other folder), ' ← old.py' (other name) or ' ← a/old.py' for a
+    renamed file, else ''."""
+    old, new = f["old"].rsplit("/", 1), f["path"].rsplit("/", 1)
+    if f["old"] == f["path"]:
+        return ""
+    if old[-1] == new[-1]:
+        return " \u2190 " + (old[0] + "/" if len(old) > 1 else "./")
+    if old[:-1] == new[:-1]:
+        return " \u2190 " + old[-1]
+    return " \u2190 " + f["old"]
+
+
 def render_flow(ch, nodes, edges):
     """Mermaid text (no fence) of the file flow: files grouped by component,
     import edges labelled with the imported names."""
@@ -248,7 +261,7 @@ def render_flow(ch, nodes, edges):
         out.append(f"  subgraph {node_id('s_', name)}[{group_label(name)}]")
         for p in sorted(groups[name]):
             f = nodes[p]
-            text = label(short[p] + (f" {change.fmt_lines(f)}" if f else ""))
+            text = label(short[p] + (f" {change.fmt_lines(f)}" if f else "") + (moved(f) if f else ""))
             if docs.get(p):  # the purpose line, small, under the name
                 text = text[:-1] + "<br/><small>" + label(docs[p])[1:-1] + '</small>"'
             out.append(f"    {node_id('f_', p)}[{text}]")
