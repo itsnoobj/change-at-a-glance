@@ -17,6 +17,61 @@ def component(path):
     return path.split("/", 1)[0] if "/" in path else ROOT
 
 
+def glob_re(pat):
+    """Glob -> regex. '**' crosses folders, '*' and '?' do not, 'dir/' = 'dir/**'.
+
+    A pattern with no glob characters matches the path itself and all paths under it.
+    """
+    pat = pat.strip().strip("/") + ("/**" if pat.strip().endswith("/") else "")
+    if not re.search(r"[*?\[]", pat):
+        return re.compile(re.escape(pat) + r"(?:/.*)?")
+    out, i = "", 0
+    while i < len(pat):
+        if pat.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pat.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pat[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pat[i] == "?":
+            out, i = out + "[^/]", i + 1
+        elif pat[i] == "[" and "]" in pat[i + 2:]:
+            j = pat.index("]", i + 2)
+            body = pat[i + 1:j]
+            out += "[" + ("^" + body[1:] if body[:1] == "!" else body) + "]"
+            i = j + 1
+        else:
+            out, i = out + re.escape(pat[i]), i + 1
+    return re.compile(out)
+
+
+def parse_archmap(text):
+    """'component: glob, glob' lines (# comments) -> [(component, regex)].
+
+    Raise ValueError for a line that has no 'name:' part.
+    """
+    rules = []
+    for n, line in enumerate(text.splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        name, sep, globs = line.partition(":")
+        if not sep or not name.strip():
+            raise ValueError(f"arch.map line {n}: expected 'component: glob, glob'")
+        rules += [(name.strip(), glob_re(g)) for g in globs.split(",") if g.strip()]
+    return rules
+
+
+def mapper(rules):
+    """path -> component: the first matching rule, else the top folder."""
+    def comp(path):
+        for name, rx in rules:
+            if rx.fullmatch(path):
+                return name
+        return component(path)
+    return comp
+
+
 def supported(path):
     return path.endswith(PY_EXT + JS_EXT)
 

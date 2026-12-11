@@ -1,6 +1,19 @@
 """Collect one change (base..head) into a plain dict for the renderers."""
+import os
+
 import gitio
 import graph
+
+ARCH_MAP = "arch.map"
+
+
+def load_archmap(cwd=None):
+    """Rules from arch.map in the root of the work tree ([] if there is none)."""
+    path = os.path.join(gitio.toplevel(cwd), ARCH_MAP)
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return graph.parse_archmap(f.read())
 
 
 def collect(spec, cwd=None):
@@ -8,7 +21,7 @@ def collect(spec, cwd=None):
     base, head, three = gitio.parse_range(spec)
     base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
-    comp = graph.component
+    comp = graph.mapper(load_archmap(cwd))
     trees = {"base": gitio.ls_tree(base_rev, cwd), "head": gitio.ls_tree(head, cwd)}
     cache = {}
     with gitio.BlobReader(cwd) as blobs:

@@ -16,6 +16,35 @@ class Components(unittest.TestCase):
         self.assertEqual(graph.component("setup.py"), "(root)")
 
 
+class ArchMap(unittest.TestCase):
+    def test_glob(self):
+        m = lambda pat, path: bool(graph.glob_re(pat).fullmatch(path))
+        self.assertTrue(m("src/api/**", "src/api/v1/x.py"))
+        self.assertTrue(m("src/**/x.py", "src/x.py"))
+        self.assertTrue(m("src/**/x.py", "src/a/b/x.py"))
+        self.assertFalse(m("src/*.py", "src/a/x.py"))
+        self.assertTrue(m("src/?.py", "src/a.py"))
+        self.assertTrue(m("src/[ab].py", "src/b.py"))
+        self.assertTrue(m("src/[!ab].py", "src/c.py"))
+        self.assertFalse(m("src/[!ab].py", "src/a.py"))
+        self.assertTrue(m("docs/", "docs/a/b.md"))
+        self.assertTrue(m("lib", "lib/x.js"))
+        self.assertTrue(m("lib", "lib"))
+        self.assertFalse(m("lib", "library/x.js"))
+        self.assertTrue(m("a+b/*.py", "a+b/x.py"))
+
+    def test_parse_and_first_match(self):
+        rules = graph.parse_archmap("# comment\n\napi: src/api/**, svc/*.py  # trailing\n"
+                                    "core: src/**\n")
+        comp = graph.mapper(rules)
+        self.assertEqual(comp("src/api/x.py"), "api")
+        self.assertEqual(comp("svc/y.py"), "api")
+        self.assertEqual(comp("src/db/x.py"), "core")
+        self.assertEqual(comp("tests/t.py"), "tests")
+        with self.assertRaises(ValueError):
+            graph.parse_archmap("ok: a\nbroken line\n")
+
+
 class Python(unittest.TestCase):
     def test_absolute_and_from(self):
         g = build({"a/m.py": "import b.x\nfrom c.y import f\nimport os\n",

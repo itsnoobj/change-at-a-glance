@@ -96,5 +96,22 @@ class Edges(unittest.TestCase):
         self.assertTrue(lines[1].startswith("Legend: green = added"))
 
 
+    def test_dod_s1_4(self):
+        r = new_repo(self)
+        r.commit("init", {"src/api/v1.py": "import src.db.store\n", "src/db/store.py": ""})
+        r.commit("two", {"src/api/v2.py": "from src.db import store\n"})
+        (r.path / "arch.map").write_text("# components\napi: src/api/**\ndb: src/db/**\n")
+        with chdir(r.path):
+            code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
+        self.assertEqual(code, 0, err)
+        self.assertIn('subgraph c_api["api"]', out)
+        self.assertIn("c_api --> c_db", out)
+        self.assertNotIn('"src"', out)
+        (r.path / "arch.map").write_text("no colon here\n")
+        with chdir(r.path):
+            code, _, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
+        self.assertEqual((code, err), (2, "vchange: arch.map line 1: expected 'component: glob, glob'\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

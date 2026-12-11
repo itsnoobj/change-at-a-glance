@@ -30,9 +30,9 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: adding a component and a new import edge shows a green node and a green edge; deleting one shows red
     - [x] ▫️ 🟢 T1.3.1 diff two graphs (nodes + edges)
     - [x] ▫️ 🟢 T1.3.2 classDef + linkStyle colors, legend
-  - [ ] 📘 🟡 **S1.4 Component mapping in `arch.map`** — `component: glob, glob` lines override the top-folder default
+  - [x] 📘 🟢 **S1.4 Component mapping in `arch.map`** — `component: glob, glob` lines override the top-folder default
     > dod: a test with `arch.map` groups `src/api/**` as `api` in the diagram
-  - [ ] 📘 ⚪ **S1.5 Ticket IDs on the diagram** — read `S1.2` / `T1.2.3` from branch name and commit messages
+  - [ ] 📘 🟡 **S1.5 Ticket IDs on the diagram** — read `S1.2` / `T1.2.3` from branch name and commit messages
     > dod: commit message "T1.1.1 add reader" shows `T1.1.1` in the summary line
 
 - [ ] 🏔️ ⚪ **E2 Put it where it is seen** — diagram in the PR body and in a local HTML page
