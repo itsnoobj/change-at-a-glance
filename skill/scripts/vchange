@@ -26,7 +26,9 @@
   vchange mr N [--range RANGE] [--dry-run]
                            same for GitLab MR N's description (needs glab)
   vchange model --check    exit 1 if the arch.map model has drift: files that no
-                           glob matches, import edges with no 'edge' line (for CI)
+                           glob matches, import edges with no 'edge' line (for CI).
+                           'note:' lines (exit code stays): a component with no
+                           files, a model edge between components with no import
   vchange model --context  print a compact dump (folders, purpose line of each
                            source file, component import edges with the imported
                            names, the model lines, the drift) for an agent that

@@ -163,6 +163,20 @@ def drift(model, paths, edges, comp):
     return {"unmapped": unmapped, "unlabelled": unlabelled}
 
 
+def stale(model, paths, edges, comp):
+    """Model lines that the repo does not use (notes, not drift: a call that is
+    not an import, such as HTTP, is a good reason for a model edge).
+
+    Returns {"no_files": components that no file maps to, "no_import": model
+    edges between two components (not Tests or Docs) with no import edge}, sorted.
+    """
+    used = {comp(p) for p in paths}
+    comps = model["components"]
+    return {"no_files": sorted(c for c in comps if c not in used),
+            "no_import": sorted(e for e in model["edges"] if e not in edges
+                                and all(c in comps and not is_hidden(model, c) for c in e))}
+
+
 def mapper(rules):
     """path -> component: the first matching rule, else the top folder."""
     def comp(path):

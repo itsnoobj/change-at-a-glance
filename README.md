@@ -199,7 +199,7 @@ edge hosts -> gh | gh pr edit / glab mr update
 
 vchange uses the `arch.map` of the head commit of the range. If the head is the checked-out commit, it uses the file in the work tree, so an edit shows before you commit it. If the head has no model, it also uses the work tree: an old change shows in today's model.
 
-The render uses no LLM. An agent writes the model one time per repo: `vchange model --context` prints a compact dump (about 3,500 chars on this repo, no file contents). After that, the summary line shows `model: N unmapped files · M edges without a label` when the model is out of date, and `vchange model --check` exits 1 (for CI).
+The render uses no LLM. An agent writes the model one time per repo: `vchange model --context` prints a compact dump (about 3,500 chars on this repo, no file contents). After that, the summary line shows `model: N unmapped files · M edges without a label` when the model is out of date, and `vchange model --check` exits 1 (for CI). `--check` also prints `note:` lines for a component with no files and for a model edge between two components with no import; notes do not change the exit code, because a call that is not an import (HTTP, a subprocess) is a valid edge.
 
 ### How the diagram is made
 

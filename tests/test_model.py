@@ -61,6 +61,16 @@ class Cli(unittest.TestCase):
         self.assertEqual(out, "model: 1 unmapped files · 1 edges without a label\n"
                               "unmapped: plugins/p.py\nno label: plugins -> core\n")
 
+    def test_stale_model_lines_are_notes(self):  # S9.5: a model edge with no import, a component with no files
+        (self.r.path / "arch.map").write_text(MAP + "component docs | Docs | Docs | arch.map, README |\n"
+                                              "component old | Old | Component | old/** | Gone\n"
+                                              "edge core -> cli | calls back\nedge old -> core | reads\n")
+        code, out, _ = self.run_cli("model", "--check")
+        self.assertEqual((code, out), (0, "model: ok\nnote: no files: old\n"
+                                          "note: no import: core -> cli\nnote: no import: old -> core\n"))
+        code, out, _ = self.run_cli("model", "--context")
+        self.assertIn("## Drift\nnote: no files: old\nnote: no import: core -> cli\n", out)
+
     def test_no_model(self):
         (self.r.path / "arch.map").write_text("cli: cli/**\n")
         code, out, _ = self.run_cli("model", "--check")

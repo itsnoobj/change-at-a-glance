@@ -34,15 +34,24 @@ def drift_lines(d):
             + [f"no label: {a} -> {b}" for a, b in d["unlabelled"]])
 
 
+def note_lines(model, paths, edges, comp):
+    """'note: no files: c' and 'note: no import: a -> b' (graph.stale())."""
+    n = graph.stale(model, paths, edges, comp)
+    return ([f"note: no files: {c}" for c in n["no_files"]]
+            + [f"note: no import: {a} -> {b}" for a, b in n["no_import"]])
+
+
 def check(cwd=None):
-    """(exit code, text): 0 and 'model: ok', or 1 and the drift."""
+    """(exit code, text): 0 and 'model: ok', or 1 and the drift. Then the
+    notes (graph.stale()); they do not change the exit code."""
     model, comp, tree, g, _ = snapshot(cwd)
     if not model["components"]:
         return 1, "model: no model in arch.map (run vchange model --context, then write one)\n"
     d = graph.drift(model, list(tree), g["edges"], comp)
+    notes = capped(note_lines(model, list(tree), g["edges"], comp), MAX_DRIFT, "notes")
     if not (d["unmapped"] or d["unlabelled"]):
-        return 0, "model: ok\n"
-    return 1, "\n".join([change.drift_text(d)] + capped(drift_lines(d), MAX_DRIFT, "items")) + "\n"
+        return 0, "\n".join(["model: ok"] + notes) + "\n"
+    return 1, "\n".join([change.drift_text(d)] + capped(drift_lines(d), MAX_DRIFT, "items") + notes) + "\n"
 
 
 def context(cwd=None):
@@ -84,5 +93,6 @@ def context(cwd=None):
     if d is None:
         out.append("no model yet: every file is unmapped")
     else:
-        out += capped(drift_lines(d), MAX_DRIFT, "items") or ["none"]
+        out += (capped(drift_lines(d), MAX_DRIFT, "items")
+                + capped(note_lines(model, paths, g["edges"], comp), MAX_DRIFT, "notes")) or ["none"]
     return "\n".join(out) + "\n"
