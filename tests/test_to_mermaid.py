@@ -140,6 +140,17 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertTrue(notes[0].endswith("b/n09.md +1 −0 · +2 more +2 −0"))
         self.assertEqual(tm.flow_view(m), tm.flow_view(m))  # deterministic
 
+    def test_cap_holds_for_a_hub(self):  # review #32: one file with 80 importers
+        edges = {(f"app/m{i:02}.py", "lib/util.py"): ("unchanged", ("f",)) for i in range(80)}
+        edges["app/new.py", "lib/util.py"] = ("added", ("g",))
+        m = flow_model([f("lib/util.py")], edges)
+        nodes, shown, notes = tm.flow_view(m)
+        self.assertEqual(len(nodes), 40)
+        self.assertIn("app/new.py", nodes)  # a changed edge first
+        self.assertIn("app/m00.py", nodes)
+        self.assertNotIn("app/m38.py", nodes)
+        self.assertEqual(notes, ["Not shown: 42 more files that import or are imported by lib/util.py."])
+
     def test_names_text(self):
         self.assertEqual(tm.names_text(("a",)), "a")
         self.assertEqual(tm.names_text(("a", "b", "c")), "a, b, c")

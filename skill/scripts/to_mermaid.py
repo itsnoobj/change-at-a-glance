@@ -185,19 +185,24 @@ def flow_view(ch, cap=MAX_FILES):
     linked = {p for e in flow for p in e}
     cands = sorted((f for p, f in files.items() if p in linked and not graph.is_test(p)),
                    key=lambda f: (-size(f), f["path"]))
-    nodes = {}
+    nodes, cut = {}, []
     for k, f in enumerate(cands):
         p = f["path"]
-        more = {q for e in flow if p in e for q in e if q not in files}
-        if k and len(set(nodes) | more | {p}) > cap:
+        mine = sorted((e for e in flow if p in e), key=lambda e: (flow[e][0] == "unchanged", e))
+        more = [q for e in mine for q in e if q not in files]
+        more = [q for i, q in enumerate(more) if q not in nodes and q not in more[:i]]
+        if k and len(nodes) + len(more) + 1 > cap:
             break
         nodes[p] = f
-        nodes.update((q, None) for q in more if q not in nodes)
+        room = cap - len(nodes)  # only the first file can be cut: a hub with many neighbors
+        nodes.update((q, None) for q in more[:room])
+        if len(more) > room:
+            cut.append(f"Not shown: {len(more) - room} more files that import or are imported by {md_cell(p)}.")
     edges = [(e, v) for e, v in sorted(flow.items()) if e[0] in nodes and e[1] in nodes]
     kept = sum(1 for f in nodes.values() if f)
     rest = sorted((f for p, f in files.items() if p not in linked and not graph.is_test(p)),
                   key=lambda f: f["path"])
-    notes = [not_shown([(f["path"], [f]) for f in rest], MAX_LISTED)]
+    notes = [not_shown([(f["path"], [f]) for f in rest], MAX_LISTED)] + cut
     if kept < len(cands):
         notes.append(f"Only the {kept} biggest of {len(cands)} linked files are shown"
                      f" (max {cap} file nodes).")
