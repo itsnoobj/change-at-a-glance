@@ -26,10 +26,12 @@ class Diff(Base):
         code, out, err = self.run_cli("diff", "HEAD~3..HEAD")
         self.assertEqual(code, 0, err)
         self.assertIn("```mermaid\nflowchart LR\n", out)
-        self.assertIn(f'subgraph {C("api")}["api"]', out)
-        self.assertIn('"api/x.py\u00a0+3\u00a0\u22120"', out)
-        self.assertIn('"lib/b.bin\u00a0binary"', out)
-        self.assertTrue(out.endswith("```\n"))
+        self.assertIn(f'{C("api")}["api · 1 file +3 \u22120"]', out)
+        self.assertNotIn("subgraph", out)
+        self.assertIn("| api | `api/x.py` | +3 \u22120 |", out)  # S5: file table under the diagram
+        self.assertIn("| lib | `lib/b.bin` | binary |", out)
+        self.assertIn("| lib | `lib/z.js` | +1 \u22120 |", out)
+        self.assertTrue(out.endswith("|\n"))
         self.assertTrue(out.startswith("vchange HEAD~3..HEAD: 3 files"))
 
     def test_deterministic(self):
@@ -138,8 +140,8 @@ class Edges(unittest.TestCase):
                                  f"{C('web')} --> {C('api')}"])
         self.assertIn("  linkStyle 1 stroke:#dc2626,stroke-width:2px", lines)
         self.assertIn("  linkStyle 2 stroke:#059669,stroke-width:2px", lines)
-        self.assertIn(f"class {C('web')},", out)
-        self.assertRegex(out, rf"class {C('old')},f_[0-9a-f]+ removed")
+        self.assertIn(f"class {C('web')} added", out)
+        self.assertIn(f"class {C('old')} removed", out)
         self.assertIn(f"class {C('core')} unchanged", out)
         self.assertIn("components 1 changed, 1 added, 1 removed · edges +1 \u22121", lines[0])
         self.assertTrue(lines[1].startswith("Legend: green = added"))
@@ -153,7 +155,7 @@ class Edges(unittest.TestCase):
         with chdir(r.path):
             code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
         self.assertEqual(code, 0, err)
-        self.assertIn(f'subgraph {C("api")}["api"]', out)
+        self.assertIn(f'{C("api")}["api · 1 file +1 \u22120"]', out)
         self.assertIn(f"{C('api')} --> {C('db')}", out)
         self.assertNotIn('"src"', out)
         (r.path / "arch.map").write_text("no colon here\n")

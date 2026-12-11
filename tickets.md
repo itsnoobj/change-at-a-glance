@@ -60,11 +60,11 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [x] 📘 🟢 **S4.1 Review and fix** — correctness, token cost, determinism, big-repo speed — blocked by: S1.3
     > dod: `docs/review.md` exists with a status per finding
 
-- [ ] 🏔️ ⚪ **E5 Split outputs: arch diagram and side-by-side file diff** — two files per range in their own folder
+- [ ] 🏔️ 🟡 **E5 Split outputs: arch diagram and side-by-side file diff** — two files per range in their own folder
   > scope: `vchange report <range>` writes `.vchange/<base7>...<head7>/arch.md` + `files.html` · not: changes to `vchange pr` body format beyond using the new arch diagram
   > invariant: stdlib only · deterministic · line 1 of stdout is the summary
   > dod: on this repo, `vchange report 35a8427...21825ef` writes both files; arch.md renders in `mo` with component nodes only; files.html shows a GitHub-style split diff
-  - [ ] 📘 ⚪ **S5.1 Component-only arch diagram** — one node per component, label `name · N files +A −D`, no file nodes
+  - [x] 📘 🟢 **S5.1 Component-only arch diagram** — one node per component, label `name · N files +A −D`, no file nodes
     > dod: arch.md for the E2 range has no file nodes; `hosts` is green, edge cli→hosts is green; renders with mmdc
   - [ ] 📘 ⚪ **S5.2 Side-by-side file diff page** — parse `git diff -M` hunks; old left, new right; red/green lines; per-file `+N −M` headers grouped by component
     > dod: files.html for the E2 range shows `hosts.py` all green on the right and `to_mermaid.py` with one red and one green line side by side

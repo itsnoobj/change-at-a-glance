@@ -81,6 +81,30 @@ def fmt_lines(f):
     return f"+{f['added']} −{f['deleted']}"
 
 
+def file_name(f):
+    """'path', or 'old → new' for a rename."""
+    return f["path"] if f["old"] == f["path"] else f"{f['old']} \u2192 {f['path']}"
+
+
+def file_counts(f):
+    """'+N −M', 'binary', or 'submodule old→new' (short shas)."""
+    if f.get("submodule"):
+        return "submodule " + "\u2192".join(x[:7] for x in f["submodule"] if x)
+    return fmt_lines(f)
+
+
+def sum_lines(files):
+    """'+A −D' summed over files (binary counts 0)."""
+    a, d = sum(f["added"] or 0 for f in files), sum(f["deleted"] or 0 for f in files)
+    return f"+{a} \u2212{d}"
+
+
+def groups(ch):
+    """[(component, files sorted by path)] in diagram order (sorted by name)."""
+    return [(c, sorted(fs, key=lambda f: (f["path"], f["old"])))
+            for c, fs in sorted(ch["components"].items())]
+
+
 def summary(ch):
     """1 to 3 text lines above the diagram. Line 1 is the one agents read."""
     files = ch["files"]

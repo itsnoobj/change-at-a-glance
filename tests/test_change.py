@@ -87,12 +87,11 @@ class Model(unittest.TestCase):
         self.assertEqual((f["status"], f["submodule"]), ("changed", (old, new)))
         self.assertEqual((f["added"], f["deleted"]), (0, 0))
         self.assertEqual(ch["diff"]["nodes"], {"vendor": "changed"})
-        out = to_mermaid.render(ch)
-        self.assertIn(f'"vendor/sub\u00a0submodule\u00a0{old[:7]}→{new[:7]}"', out)
-        self.assertRegex(out, r"class [^ ]*f_[0-9a-f]+ changed")
+        self.assertIn(f"| vendor | `vendor/sub` | submodule {old[:7]}→{new[:7]} |", to_mermaid.table(ch))
+        self.assertIn(f'["vendor · 1 file +0 \u22120"]', to_mermaid.render(ch))
         ch = change.collect("HEAD~2..HEAD~1", cwd=str(r.path))
         self.assertEqual((ch["files"][0]["status"], ch["files"][0]["submodule"]), ("added", (None, old)))
-        self.assertIn(f'"vendor/sub\u00a0submodule\u00a0{old[:7]}"', to_mermaid.render(ch))
+        self.assertIn(f"| `vendor/sub` | submodule {old[:7]} |", to_mermaid.table(ch))
 
 
     def test_empty_change_skips_parse(self):  # review #19

@@ -42,7 +42,7 @@ def cmd_diff(args):
     if len(args) > 1:
         return fail("diff takes at most one RANGE", 2)
     spec = args[0] if args else gitio.default_range()
-    sys.stdout.write(to_mermaid.markdown(change.collect(spec)))
+    sys.stdout.write(to_mermaid.markdown(change.collect(spec), files=True))
     return 0
 
 
@@ -118,7 +118,7 @@ def update_body(host, args):
         spec = f"{pr['base_sha']}...{pr['head_sha']}"
         label = f"{base}...{head if head != base else pr['head_sha'][:7]}"
     ch = change.collect(spec, branch=head, label=label)
-    new = hosts.splice(body, to_mermaid.markdown(ch))
+    new = hosts.splice(body, to_mermaid.markdown(ch, files=True))
     first = change.summary(ch)[0]
     if dry:
         print(f"{host.kind} #{n} dry run · {first}")
