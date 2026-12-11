@@ -3,6 +3,7 @@ import re
 import unittest
 
 import to_html
+import udiff
 
 
 def f(path, a, d, comp, status="changed", old=None, **kw):
@@ -186,6 +187,29 @@ class Page(unittest.TestCase):
         mix = p[p.index("mix.txt <span"):p.index("w.txt <span")]
         self.assertIn('<div class="c del">y␍</div>', mix)
         self.assertNotIn("CRLF", mix)
+
+    def test_page_size_limit(self):  # review #28: drop the biggest diffs until the page fits
+        m = model()
+        m["base"], m["head"] = "main", "HEAD"
+        xs = [f(f"a/f{i}.txt", n, 0, "a") for i, n in enumerate((30, 10, 20, 5))]
+        xs.append(f("a/my file.txt", 40, 0, "a"))
+        m["files"], m["components"] = xs, {"a": xs}
+        diff = "".join(f"diff --git a/{x['path']} b/{x['path']}\n--- a/{x['path']}\n+++ b/{x['path']}\n"
+                       f"@@ -0,0 +1,{x['added']} @@\n" + "".join(f"+line {j}\n" for j in range(x["added"]))
+                       for x in xs)
+        full = to_html.render(m, diff)
+        self.assertNotIn("page size limit", full)
+        small = to_html.render(m, diff, limit=len(to_html.grid(udiff.parse(diff)[3])) * 3)
+        self.assertIn('<p class="note">3 of 5 file diffs are not shown: the page size limit is', small)
+        for name in ("f0", "f2"):
+            blk = small[small.index(f"a/{name}.txt <span"):]
+            blk = blk[:blk.index("</details>")]
+            self.assertNotIn('class="grid"', blk)
+            self.assertIn(f"git diff main...HEAD -- a/{name}.txt", blk)
+        self.assertIn("git diff main...HEAD -- 'a/my file.txt'", small)
+        for name in ("f1", "f3"):
+            blk = small[small.index(f"a/{name}.txt <span"):]
+            self.assertIn('class="grid"', blk[:blk.index("</details>")])
 
     def test_empty(self):
         m = {"range": "a...b", "files": [], "components": {}, "tickets": [],

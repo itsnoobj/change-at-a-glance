@@ -84,7 +84,7 @@ flowchart LR
 `vchange report RANGE` writes two files in `.vchange/<base7>...<head7>/` in the repo root:
 
 - `arch.md`: the summary line, the legend, and the component diagram in a ```` ```mermaid ```` block. Open it in a Markdown viewer (for example `mo`).
-- `files.html`: one self-contained page (no CDN, no JavaScript) with a GitHub-style split diff from `git diff -M -U3`. Old is on the left and new is on the right, with line numbers on both sides. A sticky table of contents links each component and file. A file with more than 2,000 diff lines starts collapsed: click its header to show it.
+- `files.html`: one self-contained page (no CDN, no JavaScript) with a GitHub-style split diff from `git diff -M -U3`. Old is on the left and new is on the right, with line numbers on both sides. A sticky table of contents links each component and file. A file with more than 2,000 diff lines starts collapsed: click its header to show it. If the file diffs are more than 1.5 MB, the page leaves out the biggest ones until the rest fits. A note at the top tells how many. Each file that is left out shows the `git diff` command for it.
 
 vchange adds `.vchange/` to `.git/info/exclude` once, so `git status` stays clean. Two runs on the same range give byte-identical files.
 
