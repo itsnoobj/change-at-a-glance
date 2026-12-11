@@ -61,7 +61,7 @@ def cmd_open(args):
         return fail("open takes at most one RANGE", 2)
     spec = args[0] if args else gitio.default_range()
     ch = change.collect(spec)
-    page = to_html.render(ch)
+    page = to_html.render(ch, gitio.patch(ch["base"], ch["head"]))
     path = os.path.join(gitio.git_dir(), "vchange.view.html")  # never in the work tree
     with open(path, "w", encoding="utf-8") as f:
         f.write(page)

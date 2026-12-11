@@ -1,43 +1,157 @@
-"""Render the change model as one HTML page (mermaid.js from a CDN)."""
+"""Render the change as one self-contained HTML page: a side-by-side (split) file diff.
+
+No CDN, no JS: <details> gives the collapse. Old is on the left, new on the right.
+"""
 import html
+import re
 
 import change
-import to_mermaid
+import udiff
 
-MERMAID_JS = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"
+BIG = 2000  # a file with more diff lines than this starts collapsed
+CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
-PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
-<style>
-  body {{ font: 14px/1.5 system-ui, sans-serif; margin: 0; padding: 16px 24px; color: #111827; }}
-  .summary {{ font-weight: 600; margin: 0; }}
-  .legend {{ color: #6b7280; margin: 4px 0 16px; }}
-  .diagram {{ max-width: 100%; overflow: auto; }}
-  pre.mermaid {{ margin: 0; }}
-</style>
-</head>
-<body>
-<p class="summary">{summary}</p>
-<p class="legend">{legend}</p>
-<div class="diagram"><pre class="mermaid">
-{diagram}</pre></div>
-<script type="module">
-import mermaid from "{js}";
-mermaid.initialize({{ startOnLoad: true, securityLevel: "strict" }});
-</script>
-</body>
-</html>
+CSS = """
+:root { --add: #e6ffec; --add-ln: #ccffd8; --del: #ffebe9; --del-ln: #ffd7d5; --line: #d0d7de;
+        --muted: #59636e; --hunk: #ddf4ff; --none: #f6f8fa; }
+* { box-sizing: border-box; }
+body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1f2328; }
+.top { padding: 12px 24px 4px; }
+.summary { font-weight: 600; margin: 0; }
+nav.toc { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid var(--line);
+          padding: 4px 24px; max-height: 28vh; overflow: auto; }
+nav.toc summary { cursor: pointer; font-weight: 600; }
+nav.toc ul { margin: 2px 0; padding-left: 18px; }
+nav.toc li { list-style: none; }
+nav.toc a { color: #0969da; text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+main { padding: 8px 24px 48px; }
+section.comp > h2 { font-size: 16px; margin: 20px 0 8px; scroll-margin-top: 30vh; }
+details.file { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 12px; scroll-margin-top: 30vh; }
+details.file > summary { cursor: pointer; padding: 6px 10px; background: var(--none);
+                         border-bottom: 1px solid var(--line); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+details.file:not([open]) > summary { border-bottom: 0; }
+.st { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.st.added { background: #1a7f37; } .st.removed { background: #cf222e; } .st.changed { background: #bf8700; }
+.n-add { color: #1a7f37; } .n-del { color: #cf222e; } .note { color: var(--muted); }
+.show { display: none; color: #0969da; margin-left: 8px; }
+details.file:not([open]) .show { display: inline; }
+.body { overflow-x: auto; }
+.grid { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+        width: max-content; min-width: 100%; font: 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.grid > div { white-space: pre; tab-size: 4; padding: 0 8px; }
+.ln { color: var(--muted); text-align: right; user-select: none; min-width: 4em; }
+.c { min-width: 0; }
+.ln.r { border-left: 1px solid var(--line); }
+.del { background: var(--del); } .ln.del { background: var(--del-ln); }
+.add { background: var(--add); } .ln.add { background: var(--add-ln); }
+.none { background: var(--none); }
+.hunk, .meta { grid-column: 1 / -1; color: var(--muted); }
+.hunk { background: var(--hunk); }
+.msg { padding: 8px 10px; color: var(--muted); }
 """
 
 
-def render(ch):
-    """The full HTML page for a change model."""
-    diagram = to_mermaid.fit(ch)
-    lines = change.summary(ch)
-    return PAGE.format(title=html.escape(f"vchange {ch['range']}"),
-                       summary=html.escape(lines[0]), legend=html.escape(lines[1]),
-                       diagram=html.escape(diagram, quote=False), js=MERMAID_JS)
+def esc(text):
+    """HTML text with control characters made visible (tabs stay tabs)."""
+    vis = CTRL_RE.sub(lambda m: chr(0x2421 if m.group(0) == "\x7f" else 0x2400 + ord(m.group(0))), text)
+    return html.escape(vis, quote=False)
+
+
+def rows(hunk):
+    """Split-view rows of one hunk: (old_no, old_text, old_kind, new_no, new_text, new_kind)
+    or ("meta", text). A run of removed lines pairs with the next run of added lines."""
+    out, o, n, dels, adds = [], hunk["old"], hunk["new"], [], []
+
+    def flush():
+        for i in range(max(len(dels), len(adds))):
+            d = dels[i] if i < len(dels) else None
+            a = adds[i] if i < len(adds) else None
+            out.append((d[0] if d else "", d[1] if d else "", "del" if d else "none",
+                        a[0] if a else "", a[1] if a else "", "add" if a else "none"))
+        dels.clear()
+        adds.clear()
+
+    for kind, text in hunk["lines"]:
+        if kind == "-":
+            if adds:
+                flush()
+            dels.append((o, text))
+            o += 1
+        elif kind == "+":
+            adds.append((n, text))
+            n += 1
+        elif kind == "\\":
+            flush()
+            out.append(("meta", "\\" + text))
+        else:
+            flush()
+            out.append((o, text, "", n, text, ""))
+            o, n = o + 1, n + 1
+    flush()
+    return out
+
+
+def grid(pf):
+    """The split-view grid of one parsed file."""
+    out = ['<div class="body"><div class="grid">']
+    for h in pf["hunks"]:
+        out.append(f'<div class="hunk">{esc(h["header"])}</div>')
+        for r in rows(h):
+            if r[0] == "meta":
+                out.append(f'<div class="meta">{esc(r[1])}</div>')
+                continue
+            ol, ot, ok, nl, nt, nk = r
+            out.append(f'<div class="ln {ok}">{ol}</div><div class="c {ok}">{esc(ot)}</div>'
+                       f'<div class="ln r {nk}">{nl}</div><div class="c {nk}">{esc(nt)}</div>')
+    out.append("</div></div>")
+    return "".join(out)
+
+
+def file_block(i, f, pf):
+    """One <details> per file: header, then the split diff (collapsed if big)."""
+    lines = udiff.size(pf) if pf else 0
+    counts = change.file_counts(f)
+    if counts.startswith("+"):
+        a, d = counts.split(" ")
+        counts = f'<span class="n-add">{a}</span> <span class="n-del">{d}</span>'
+    else:
+        counts = f'<span class="note">{esc(counts)}</span>'
+    big = lines > BIG
+    head = (f'<summary><span class="st {f["status"]}"></span>{esc(change.file_name(f))} {counts}'
+            f'<span class="show">show ({lines:,} diff lines)</span></summary>')
+    if pf is None:
+        body = '<div class="msg">not in git diff output</div>'
+    elif f["added"] is None or pf["binary"]:
+        body = '<div class="msg">binary file not shown</div>'
+    elif not pf["hunks"]:
+        body = f'<div class="msg">{esc("; ".join(pf["meta"]) or "no line changes")}</div>'
+    else:
+        body = grid(pf)
+    return f'<details class="file" id="f{i}"{"" if big else " open"}>{head}{body}</details>'
+
+
+def render(ch, diff_text):
+    """The full HTML page: files grouped by component (diagram order), split diff per file."""
+    parsed = {udiff.key(p): p for p in udiff.parse(diff_text)}
+    groups = change.groups(ch)
+    toc, body, i = [], [], 0
+    for ci, (comp, files) in enumerate(groups):
+        title = f"{comp} · {len(files)} file{'' if len(files) == 1 else 's'} {change.sum_lines(files)}"
+        items, blocks = [], []
+        for f in files:
+            items.append(f'<li><a href="#f{i}">{esc(change.file_name(f))}</a> '
+                         f'<span class="note">{esc(change.file_counts(f))}</span></li>')
+            blocks.append(file_block(i, f, parsed.get((f["old"], f["path"]))))
+            i += 1
+        toc.append(f'<li><a href="#c{ci}">{esc(comp)}</a> <span class="note">'
+                   f'{esc(title[len(comp) + 3:])}</span><ul>{"".join(items)}</ul></li>')
+        body.append(f'<section class="comp" id="c{ci}"><h2>{esc(title)}</h2>{"".join(blocks)}</section>')
+    if not groups:
+        body.append('<p class="msg">no changes</p>')
+    return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+            f"<title>{esc('vchange ' + ch['range'] + ' files')}</title>\n<style>{CSS}</style>\n</head>\n<body>\n"
+            f'<div class="top"><p class="summary">{esc(change.summary(ch)[0])}</p></div>\n'
+            f'<nav class="toc"><details open><summary>Files</summary><ul>{"".join(toc)}</ul></details></nav>\n'
+            f'<main>\n{"".join(body)}\n</main>\n</body>\n</html>\n')

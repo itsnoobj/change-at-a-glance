@@ -1,25 +1,134 @@
-"""Tests for to_html.py."""
+"""Tests for to_html.py: the side-by-side file diff page."""
+import re
 import unittest
 
 import to_html
 
 
+def f(path, a, d, comp, status="changed", old=None, **kw):
+    return {"path": path, "old": old or path, "added": a, "deleted": d, "component": comp,
+            "status": status, **kw}
+
+
+DIFF = """diff --git a/b/m.py b/b/m.py
+--- a/b/m.py
++++ b/b/m.py
+@@ -1,3 +1,4 @@
+ keep <x> & "q"
+-old\tline\r
++new line
+ two
++three
+diff --git a/a/new.py b/a/new.py
+new file mode 100644
+--- /dev/null
++++ b/a/new.py
+@@ -0,0 +1,2 @@
++n1
++n2
+\\ No newline at end of file
+diff --git a/a/pic.png b/a/pic.png
+new file mode 100644
+Binary files /dev/null and b/a/pic.png differ
+diff --git a/a/mode.sh b/a/mode.sh
+old mode 100644
+new mode 100755
+"""
+
+
+def model():
+    files = [f("b/m.py", 2, 1, "b"), f("a/new.py", 2, 0, "a", "added"),
+             f("a/pic.png", None, None, "a", "added"), f("a/mode.sh", 0, 0, "a"),
+             f("a/sub", 0, 0, "a", submodule=("1" * 40, "2" * 40)), f("a/ghost.py", 1, 1, "a")]
+    comps = {}
+    for x in files:
+        comps.setdefault(x["component"], []).append(x)
+    return {"range": "m...h", "files": files, "components": comps, "tickets": [],
+            "diff": {"nodes": {"a": "changed", "b": "changed"}, "edges": {}}}
+
+
+class Rows(unittest.TestCase):
+    def test_pairs_removed_with_added(self):
+        h = {"old": 10, "new": 20, "lines": [(" ", "c"), ("-", "a"), ("-", "b"), ("+", "A"),
+                                             ("+", "x"), ("-", "z"), ("+", "Z"), ("+", "y"),
+                                             ("\\", " No newline at end of file")]}
+        self.assertEqual(to_html.rows(h), [
+            (10, "c", "", 20, "c", ""),
+            (11, "a", "del", 21, "A", "add"),
+            (12, "b", "del", 22, "x", "add"),
+            (13, "z", "del", 23, "Z", "add"),
+            ("", "", "none", 24, "y", "add"),
+            ("meta", "\\ No newline at end of file")])
+
+
 class Page(unittest.TestCase):
-    def test_render(self):
-        f = {"path": "a/<x>.py", "old": "a/<x>.py", "added": 1, "deleted": 0,
-             "component": "<x>", "status": "added"}
-        ch = {"range": "m..h", "files": [f], "components": {"<x>": [f]}, "tickets": ["S1.2"],
-              "diff": {"nodes": {"<x>": "added"}, "edges": {}}}
-        page = to_html.render(ch)
-        self.assertTrue(page.startswith("<!DOCTYPE html>"))
-        self.assertIn('<script type="module">', page)
-        self.assertIn(to_html.MERMAID_JS, page)
-        self.assertIn("<title>vchange m..h</title>", page)
-        self.assertIn("Tickets: S1.2", page)
-        self.assertIn('<pre class="mermaid">\nflowchart LR\n', page)
-        self.assertIn("#lt;x#gt;", page)  # the label escape, not raw HTML
-        self.assertNotIn("<x>", page)
-        self.assertEqual(page, to_html.render(ch))
+    def setUp(self):
+        self.page = to_html.render(model(), DIFF)
+
+    def test_self_contained(self):
+        p = self.page
+        self.assertTrue(p.startswith("<!DOCTYPE html>"))
+        self.assertNotIn("<script", p)
+        self.assertNotIn("http", p)
+        self.assertIn("<title>vchange m...h files</title>", p)
+        self.assertIn("minmax(0, 1fr)", p)
+        self.assertIn("white-space: pre", p)
+        self.assertEqual(p, to_html.render(model(), DIFF))  # deterministic
+
+    def test_groups_and_toc(self):
+        p = self.page
+        self.assertLess(p.index('id="c0"><h2>a · 5 files +3 −1'), p.index('id="c1"><h2>b · 1 file +2 −1'))
+        toc = p[p.index('<nav class="toc">'):p.index("</nav>")]
+        self.assertEqual(re.findall(r'href="#(\w+)"', toc), ["c0", "f0", "f1", "f2", "f3", "f4", "c1", "f5"])
+        self.assertIn('<a href="#f2">a/new.py</a> <span class="note">+2 −0</span>', toc)
+        self.assertIn("position: sticky", p)
+
+    def test_side_by_side_and_escape(self):
+        p = self.page
+        self.assertIn('<div class="ln del">2</div><div class="c del">old\tline␍</div>'
+                      '<div class="ln r add">2</div><div class="c add">new line</div>', p)
+        self.assertIn('<div class="ln ">1</div><div class="c ">keep &lt;x&gt; &amp; "q"</div>', p)
+        self.assertIn('<div class="ln none"></div><div class="c none"></div>'
+                      '<div class="ln r add">4</div><div class="c add">three</div>', p)
+        self.assertIn('<div class="meta">\\ No newline at end of file</div>', p)
+        self.assertNotIn("<x>", p)
+
+    def test_headers(self):
+        p = self.page
+        self.assertIn('<span class="st added"></span>a/new.py <span class="n-add">+2</span> '
+                      '<span class="n-del">−0</span>', p)
+        self.assertIn('a/pic.png <span class="note">binary</span>', p)
+        self.assertIn("binary file not shown", p)
+        self.assertIn('a/sub <span class="note">submodule 1111111→2222222</span>', p)
+        self.assertIn("old mode 100644; new mode 100755", p)
+        self.assertIn("not in git diff output", p)
+
+    def test_rename_header(self):
+        m = model()
+        x = f("a/new.py", 0, 0, "a", old="a/o.py")
+        m["files"], m["components"] = [x], {"a": [x]}
+        p = to_html.render(m, "diff --git a/a/o.py b/a/new.py\nsimilarity index 100%\n"
+                              "rename from a/o.py\nrename to a/new.py\n")
+        self.assertIn("a/o.py → a/new.py", p)
+        self.assertIn("similarity index 100%", p)
+
+    def test_big_file_collapsed(self):
+        n = to_html.BIG + 1
+        m = model()
+        x = f("a/big.txt", n, 0, "a", "added")
+        m["files"], m["components"] = [x], {"a": [x]}
+        diff = ("diff --git a/a/big.txt b/a/big.txt\n--- /dev/null\n+++ b/a/big.txt\n"
+                f"@@ -0,0 +1,{n} @@\n" + "".join(f"+l{i}\n" for i in range(n)))
+        p = to_html.render(m, diff)
+        self.assertIn('<details class="file" id="f0">', p)  # no "open"
+        self.assertIn('show (2,001 diff lines)', p)
+        self.assertIn(f">l{n - 1}</div>", p)  # collapsed, not dropped
+        self.assertIn('<details class="file" id="f1" open>', self.page)
+
+    def test_empty(self):
+        m = {"range": "a...b", "files": [], "components": {}, "tickets": [],
+             "diff": {"nodes": {}, "edges": {}}}
+        self.assertIn("no changes", to_html.render(m, ""))
 
 
 if __name__ == "__main__":

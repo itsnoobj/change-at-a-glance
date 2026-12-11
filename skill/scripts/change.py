@@ -70,7 +70,7 @@ def collect(spec, cwd=None, branch=None, label=None):
     known = {m.group(0) for m in TICKET_RE.finditer(md)} if md is not None else None
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd), known=known)
-    return {"range": label or spec, "files": files, "components": comps, "tickets": tickets,
+    return {"range": label or spec, "base": base, "head": head, "files": files, "components": comps, "tickets": tickets,
             "diff": graph.diff(graphs["base"], graphs["head"], changed)}
 
 

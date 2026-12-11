@@ -66,7 +66,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   > dod: on this repo, `vchange report 35a8427...21825ef` writes both files; arch.md renders in `mo` with component nodes only; files.html shows a GitHub-style split diff
   - [x] 📘 🟢 **S5.1 Component-only arch diagram** — one node per component, label `name · N files +A −D`, no file nodes
     > dod: arch.md for the E2 range has no file nodes; `hosts` is green, edge cli→hosts is green; renders with mmdc
-  - [ ] 📘 ⚪ **S5.2 Side-by-side file diff page** — parse `git diff -M` hunks; old left, new right; red/green lines; per-file `+N −M` headers grouped by component
+  - [x] 📘 🟢 **S5.2 Side-by-side file diff page** — parse `git diff -M` hunks; old left, new right; red/green lines; per-file `+N −M` headers grouped by component
     > dod: files.html for the E2 range shows `hosts.py` all green on the right and `to_mermaid.py` with one red and one green line side by side
   - [ ] 📘 ⚪ **S5.3 `vchange report` writes the folder** — `.vchange/` is git-excluded via `.git/info/exclude`; prints summary + 2 paths
     > dod: running twice gives byte-identical files; `git status` stays clean

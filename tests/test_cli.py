@@ -93,7 +93,7 @@ class Open(Base):
         first, second = out.splitlines()  # review #11: line 1 is the summary for every command
         self.assertTrue(first.startswith("vchange HEAD~3..HEAD: 3 files"), first)
         self.assertEqual(second, path)
-        self.assertIn("flowchart LR", open(path).read())
+        self.assertIn('<div class="grid">', open(path).read())
         popen.assert_not_called()
 
     def test_opens_browser(self):

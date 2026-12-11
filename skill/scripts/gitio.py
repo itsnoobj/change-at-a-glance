@@ -104,6 +104,17 @@ def numstat(base, head, three_dot=True, cwd=None):
     return parse_numstat(git(["diff", "--numstat", "-z", "-M", f"{base}...{head}", "--"], cwd))
 
 
+def patch(base, head, cwd=None):
+    """Unified diff text (-U3, renames) from the merge base of base and head to head.
+
+    Flags pin the format against user config: no color, no external diff or
+    textconv, a/ and b/ prefixes, full paths, short submodule lines.
+    """
+    return git(["diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative",
+                "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "-U3",
+                f"{base}...{head}", "--"], cwd)
+
+
 def ls_tree(rev, cwd=None, kind="blob"):
     """{path: sha} of all entries of kind at rev: 'blob' (files) or 'commit' (submodules)."""
     out = {}
