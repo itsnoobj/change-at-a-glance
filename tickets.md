@@ -55,7 +55,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [x] 📘 🟢 **S3.3 Layered README with a real screenshot** — 10 s → 1 min → 5 min
     > dod: README shows a PNG of a rendered change diagram
 
-- [ ] 🏔️ ⚪ **E4 Devil's advocate review** — an independent agent attacks the design and the code; fix what is real
+- [x] 🏔️ 🟢 **E4 Devil's advocate review** — an independent agent attacks the design and the code; fix what is real
   > dod: findings listed in `docs/review.md`; each one fixed or answered
-  - [ ] 📘 ⚪ **S4.1 Review and fix** — correctness, token cost, determinism, big-repo speed — blocked by: S1.3
+  - [x] 📘 🟢 **S4.1 Review and fix** — correctness, token cost, determinism, big-repo speed — blocked by: S1.3
     > dod: `docs/review.md` exists with a status per finding

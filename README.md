@@ -55,7 +55,7 @@ vchange --help
 ### What the output is
 
 ~~~text
-vchange main...HEAD: 9 files +416 −11 · components 4 changed, 1 added, 0 removed · edges +2 −0 · Tickets: S2.1, S2.2, S2.3
+vchange main...HEAD: 9 files +416 −11 · components 4 changed, 1 added, 0 removed · edges +1 −0 · Tickets: S2.1, S2.2, S2.3
 Legend: green = added · red = removed · yellow = changed · grey = unchanged · dashed arrow = removed import
 
 ```mermaid
