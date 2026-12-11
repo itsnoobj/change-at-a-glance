@@ -119,6 +119,34 @@ def grid(pf):
     return "".join(out)
 
 
+MODE_KIND = {"120000": "symlink", "160000": "submodule"}
+
+
+def kind(mode):
+    """'file', 'symlink' or 'submodule' for a git file mode."""
+    return MODE_KIND.get(mode, "file")
+
+
+def merged(files):
+    """{key: parsed file}. A type change (file -> symlink) is two blocks with the
+    same key: merge their hunks and meta lines, and note the type change."""
+    out = {}
+    for p in files:
+        k = udiff.key(p)
+        if k not in out:
+            out[k] = p
+            continue
+        q = out[k]
+        q["hunks"] += p["hunks"]
+        q["meta"] += p["meta"]
+        q["binary"] = q["binary"] or p["binary"]
+        modes = {m.split()[0]: m.split()[-1] for m in q["meta"]
+                 if m.startswith(("deleted file mode ", "new file mode "))}
+        if "deleted" in modes and "new" in modes:
+            q["type"] = f"{kind(modes['deleted'])} \u2192 {kind(modes['new'])}"
+    return out
+
+
 def file_block(i, f, pf):
     """One <details> per file: header, then the split diff (collapsed if big)."""
     lines = udiff.size(pf) if pf else 0
@@ -130,6 +158,8 @@ def file_block(i, f, pf):
         counts = f'<span class="note">{esc(counts)}</span>'
     big = lines > BIG
     warn = '<span class="warn">hidden characters</span>' if pf and hidden(pf) else ""
+    if pf and pf.get("type"):
+        warn = f' <span class="note">type change: {esc(pf["type"])}</span>' + warn
     head = (f'<summary><span class="st {f["status"]}"></span>{esc(change.file_name(f))} {counts}{warn}'
             f'<span class="show">show ({lines:,} diff lines)</span></summary>')
     if pf is None:
@@ -145,7 +175,7 @@ def file_block(i, f, pf):
 
 def render(ch, diff_text):
     """The full HTML page: files grouped by component (diagram order), split diff per file."""
-    parsed = {udiff.key(p): p for p in udiff.parse(diff_text)}
+    parsed = merged(udiff.parse(diff_text))
     groups = change.groups(ch)
     toc, body, i = [], [], 0
     for ci, (comp, files) in enumerate(groups):

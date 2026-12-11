@@ -148,6 +148,21 @@ class Page(unittest.TestCase):
         self.assertNotIn('class="warn"', p[ok:p.index("</summary>", ok)])
         self.assertIn("<title>vchange m...h files</title>", p)
 
+    def test_type_change_keeps_both_halves(self):  # review #25: file -> symlink is 2 blocks
+        m = model()
+        x = f("cfg.txt", 1, 2, "a")
+        m["files"], m["components"] = [x], {"a": [x]}
+        p = to_html.render(m, "diff --git a/cfg.txt b/cfg.txt\ndeleted file mode 100644\n"
+                              "--- a/cfg.txt\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-1\n-2\n"
+                              "diff --git a/cfg.txt b/cfg.txt\nnew file mode 120000\n"
+                              "--- /dev/null\n+++ b/cfg.txt\n@@ -0,0 +1 @@\n+target\n"
+                              "\\ No newline at end of file\n")
+        self.assertIn('<div class="c del">1</div>', p)
+        self.assertIn('<div class="c del">2</div>', p)
+        self.assertIn('<div class="c add">target</div>', p)
+        self.assertIn('<span class="note">type change: file \u2192 symlink</span>', p)
+        self.assertEqual(to_html.kind("160000"), "submodule")
+
     def test_empty(self):
         m = {"range": "a...b", "files": [], "components": {}, "tickets": [],
              "diff": {"nodes": {}, "edges": {}}}
