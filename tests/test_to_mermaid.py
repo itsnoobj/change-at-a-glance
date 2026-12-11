@@ -36,7 +36,7 @@ class Render(unittest.TestCase):
         self.assertIn('c_a_more["… +4 more files"]', out)
         files2 = [files[-1]]
         out2 = tm.render(model(files2))
-        self.assertIn("a/old.py → a/new.py +1 −0", out2)
+        self.assertIn("a/old.py \u2192 a/new.py\u00a0+1\u00a0\u22120", out2)
 
     def test_empty(self):
         out = tm.markdown(model([]))

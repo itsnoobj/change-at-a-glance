@@ -2,12 +2,14 @@
 """vchange: a color-coded Mermaid diagram of a git change. No LLM.
 
   vchange diff [RANGE]     print summary + Mermaid diagram for RANGE to stdout
+  vchange open [RANGE] [--no-open]
+                           write vchange.view.html (repo root), open it in the browser
   vchange pr N [--range RANGE] [--dry-run]
                            put the diagram in GitHub PR N's body (needs gh)
   vchange help             show this help
 
 RANGE is base..head or base...head (three dots = from the merge base).
-Default for diff: origin/main...HEAD, else main...HEAD.
+Default for diff and open: origin/main...HEAD, else main...HEAD.
 Default for pr: <base branch>...<head branch> of the PR (local or origin/).
 pr replace only the block between <!-- vchange:start --> and
 <!-- vchange:end --> (appended if missing). --dry-run prints the new body.
@@ -15,11 +17,13 @@ Exit codes: 0 ok, 1 git error, 2 bad usage.
 """
 import os
 import sys
+from subprocess import DEVNULL, Popen
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import change  # noqa: E402
 import gitio  # noqa: E402
 import hosts  # noqa: E402
+import to_html  # noqa: E402
 import to_mermaid  # noqa: E402
 
 
@@ -33,6 +37,30 @@ def cmd_diff(args):
         return fail("diff takes at most one RANGE", 2)
     spec = args[0] if args else gitio.default_range()
     sys.stdout.write(to_mermaid.markdown(change.collect(spec)))
+    return 0
+
+
+def open_browser(path):
+    """Open path with `open` (macOS) or `xdg-open`; ignore failures."""
+    cmd = "open" if sys.platform == "darwin" else "xdg-open"
+    try:
+        Popen([cmd, path], stdout=DEVNULL, stderr=DEVNULL)
+    except OSError:
+        pass
+
+
+def cmd_open(args):
+    no_open = take(args, "--no-open", value=False)
+    if len(args) > 1:
+        return fail("open takes at most one RANGE", 2)
+    spec = args[0] if args else gitio.default_range()
+    page = to_html.render(change.collect(spec))
+    path = os.path.join(gitio.toplevel(), "vchange.view.html")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(page)
+    if not no_open:
+        open_browser(path)
+    print(path)
     return 0
 
 
@@ -88,7 +116,7 @@ def cmd_pr(args):
     return update_body(hosts.GitHub(), args)
 
 
-COMMANDS = {"diff": cmd_diff, "pr": cmd_pr}
+COMMANDS = {"diff": cmd_diff, "open": cmd_open, "pr": cmd_pr}
 
 
 def main(argv=None):

@@ -35,7 +35,7 @@ def file_id(path):
 
 def file_label(f):
     name = f["path"] if f["old"] == f["path"] else f"{f['old']} → {f['path']}"
-    return f"{name} {change.fmt_lines(f)}"
+    return f"{name}\u00a0{change.fmt_lines(f)}".replace(" \u2212", "\u00a0\u2212")  # no wrap
 
 
 def render(ch):

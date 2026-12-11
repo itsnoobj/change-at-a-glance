@@ -1,5 +1,6 @@
 """Tests for the `vchange` CLI (skill/scripts/vchange)."""
-import subprocess, sys, unittest
+import os, subprocess, sys, unittest
+from unittest import mock
 
 from _util import SCRIPTS, chdir, load_cli, new_repo, quiet
 
@@ -25,8 +26,8 @@ class Diff(Base):
         self.assertEqual(code, 0, err)
         self.assertIn("```mermaid\nflowchart LR\n", out)
         self.assertIn('subgraph c_api["api"]', out)
-        self.assertIn('"api/x.py +3 −0"', out)
-        self.assertIn('"lib/b.bin binary"', out)
+        self.assertIn('"api/x.py\u00a0+3\u00a0\u22120"', out)
+        self.assertIn('"lib/b.bin\u00a0binary"', out)
         self.assertTrue(out.endswith("```\n"))
         self.assertTrue(out.startswith("vchange HEAD~3..HEAD: 3 files"))
 
@@ -61,6 +62,33 @@ class Diff(Base):
                            cwd=self.r.path, capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("flowchart LR", p.stdout)
+
+
+class Open(Base):
+    def test_no_open(self):
+        with mock.patch.object(cli, "Popen") as popen:
+            code, out, err = self.run_cli("open", "HEAD~3..HEAD", "--no-open")
+        self.assertEqual(code, 0, err)
+        path = str(self.r.path / "vchange.view.html")
+        self.assertEqual(out, path + "\n")
+        self.assertIn("flowchart LR", open(path).read())
+        popen.assert_not_called()
+
+    def test_opens_browser(self):
+        for plat, tool in (("darwin", "open"), ("linux", "xdg-open")):
+            with mock.patch.object(cli, "Popen") as popen, mock.patch.object(sys, "platform", plat):
+                code, out, _ = self.run_cli("open", "HEAD~1..HEAD")
+            self.assertEqual(code, 0)
+            self.assertEqual(popen.call_args[0][0], [tool, out.strip()])
+        with mock.patch.object(cli, "Popen", side_effect=OSError):
+            self.assertEqual(self.run_cli("open", "HEAD~1..HEAD")[0], 0)
+
+    def test_open_errors(self):
+        self.assertEqual(self.run_cli("open", "a..b", "c..d")[0], 2)
+        self.r.git("checkout", "-q", "-b", "x")
+        with mock.patch.object(cli, "Popen"):
+            code, out, _ = self.run_cli("open", "--no-open")
+        self.assertEqual(code, 0)
 
 
 class Edges(unittest.TestCase):

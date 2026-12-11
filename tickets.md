@@ -40,9 +40,9 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   > dod: a real GitHub PR body shows the rendered diagram
   - [x] 📘 🟢 **S2.1 `vchange pr <N>` updates a GitHub PR body** — via `gh pr view/edit`, between `<!-- vchange:start/end -->` — blocked by: S1.3
     > dod: run twice on a PR; one block only, other text kept
-  - [ ] 📘 🟡 **S2.2 `vchange open` local HTML view** — one HTML file with mermaid.js, opens in the browser
+  - [x] 📘 🟢 **S2.2 `vchange open` local HTML view** — one HTML file with mermaid.js, opens in the browser
     > dod: `vchange open main..HEAD` opens a page with the colored diagram
-  - [ ] 📘 ⚪ **S2.3 GitLab MR support** — same as S2.1 with `glab mr update` — blocked by: S2.1
+  - [ ] 📘 🟡 **S2.3 GitLab MR support** — same as S2.1 with `glab mr update` — blocked by: S2.1
     > dod: unit test with a fake `glab` passes
 
 - [ ] 🏔️ ⚪ **E3 Package like the sister project** — skill, install, tests, CI, README
