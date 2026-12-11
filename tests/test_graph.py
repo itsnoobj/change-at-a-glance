@@ -177,6 +177,14 @@ class Counts(unittest.TestCase):
             ("w/app.ts", "w/v.ts"): ("p", "r")})
 
 
+    def test_module_import_names_are_used_attributes(self):  # review #31
+        g = build({"a/m.py": "import b.x\nimport b.z as q\nfrom b import y\nimport b.w\nfrom . import n\n"
+                   "b.x.run(b.x.Cfg)\nq.go()\ny.k\nn.h()\nprint(b.w)\n",
+                   "a/n.py": "", "b/__init__.py": "", "b/x.py": "", "b/y.py": "", "b/z.py": "", "b/w.py": ""})
+        self.assertEqual(g["files"], {("a/m.py", "b/x.py"): ("Cfg", "run"), ("a/m.py", "b/z.py"): ("go",),
+                                      ("a/m.py", "b/y.py"): ("k",), ("a/m.py", "a/n.py"): ("h",),
+                                      ("a/m.py", "b/w.py"): ("b.w",)})
+
 class TestFiles(unittest.TestCase):
     def test_is_test(self):
         for p in ("tests/x.py", "a/test/y.js", "src/__tests__/z.ts", "a/test_m.py", "m_test.py",

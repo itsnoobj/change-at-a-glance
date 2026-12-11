@@ -82,18 +82,39 @@ def supported(path):
 
 # ---------- raw imports of one file (cached per blob by the caller) ----------
 
+def dotted(node):
+    """'a.b.c' for a chain of Name and Attribute nodes, else None."""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    return ".".join([node.id] + parts[::-1]) if isinstance(node, ast.Name) else None
+
+
 def py_imports(text):
-    """[(level, module, names)] from Python source; [] if it does not parse."""
+    """[(level, module, names, uses)] from Python source; [] if it does not parse.
+
+    uses: ((name, attributes), ...): the attributes the file uses on a bound
+    module name (`x.foo`). The name is '' for `import x`, else an imported name.
+    """
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return []
+    attrs = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute):
+            chain = dotted(n.value)
+            if chain:
+                attrs.setdefault(chain, set()).add(n.attr)
+    used = lambda bound: tuple(sorted(attrs.get(bound, ())))
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
-            out += [(0, a.name, ()) for a in n.names]
+            out += [(0, a.name, (), (("", used(a.asname or a.name)),)) for a in n.names]
         elif isinstance(n, ast.ImportFrom):
-            out.append((n.level, n.module or "", tuple(a.name for a in n.names)))
+            out.append((n.level, n.module or "", tuple(a.name for a in n.names),
+                        tuple((a.name, used(a.asname or a.name)) for a in n.names)))
     return out
 
 
@@ -162,11 +183,14 @@ def resolve_py(path, imp, files):
     """{repo path: imported names} for one Python import.
 
     Names: the names of `from x import a, b`, or the module of `import x`.
+    For a module (`import x`, or `from p import mod` that is a file), the
+    attributes the file uses on it (`x.foo`) are the names, if there are any.
 
     Absolute imports are tried from the repo root, src/, and the file's own
     folder only. No guess by name suffix: a false edge is worse than none.
     """
-    level, module, names = imp
+    level, module, names = imp[:3]
+    uses = dict(imp[3]) if len(imp) > 3 else {}
     mod = module.split(".") if module else []
     if level:
         d = posixpath.dirname(path)
@@ -175,13 +199,13 @@ def resolve_py(path, imp, files):
         roots = [d]
     else:
         roots = ["", "src", posixpath.dirname(path)]  # repo root, src layout, script dir
-    whole = set(names) or {"." * level + module}
+    whole = set(names) or set(uses.get("", ())) or {"." * level + module}
     for root in roots:
         hits = {}
         for n in names:
             h = _py_file(root, mod + [n], files)
             if h:
-                hits.setdefault(h, set()).add(n)
+                hits.setdefault(h, set()).update(uses.get(n) or (n,))
         if not hits:
             for k in range(len(mod), 0, -1):  # longest module prefix that exists
                 h = _py_file(root, mod[:k], files)
