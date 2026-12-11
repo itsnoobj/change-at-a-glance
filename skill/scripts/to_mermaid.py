@@ -22,6 +22,10 @@ EDGE = {"added": "stroke:#059669,stroke-width:2px",
         "changed": "stroke:#d97706,stroke-width:2px"}
 FLOW_EDGE = dict(EDGE, unchanged="stroke:#9ca3af")
 GROUP = "fill:#ffffff,stroke:#d1d5db,color:#374151"
+COMP_KEY = ("Arrow A → B: files in A import files in B. Label: the number of file imports."
+            " Yellow = changed · grey = unchanged neighbour · green = new · red dashed = removed.")
+FLOW_KEY = ("Arrow A → B: A imports B. Label: what A uses from B. Yellow = changed in this change"
+            " · grey = unchanged neighbour · green = new import · red dashed = removed import.")
 MD_SPECIAL = re.compile(r"([\\`*_\[\]<>|~#&])")
 
 
@@ -161,7 +165,7 @@ def components_md(ch, text):
     """The component diagram as Markdown: the fence (none if it has no edge), then
     the line of the components that are not in it. text: from fit()."""
     _, edges, isolated = view(ch, *ch.get("view", (False, None)))
-    out = ["```mermaid\n" + text + "```"] if edges else ["No import edges between these components."]
+    out = [COMP_KEY, "```mermaid\n" + text + "```"] if edges else ["No import edges between these components."]
     note = not_shown((c, ch["components"].get(c, [])) for c in isolated)
     return "\n\n".join(out + ([note] if note else [])) + "\n"
 
@@ -271,7 +275,7 @@ def flow_md(ch, cap=MAX_FILES):
     """The file flow diagram as Markdown: the fence (none if no file import
     edge), then the lines of what is not in it."""
     nodes, edges, notes = flow_view(ch, cap)
-    out = (["```mermaid\n" + render_flow(ch, nodes, edges) + "```"] if edges
+    out = ([FLOW_KEY, "```mermaid\n" + render_flow(ch, nodes, edges) + "```"] if edges
            else ["No import edges between these files."])
     return "\n\n".join(out + notes) + "\n"
 

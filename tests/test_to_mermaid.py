@@ -118,7 +118,9 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertNotIn("test", out)
         self.assertEqual(len(tm.EDGE_RE.findall(out)), 4)
         md = tm.flow_md(m)
-        self.assertTrue(md.startswith("```mermaid\nflowchart TD\n"))
+        self.assertTrue(md.startswith(tm.FLOW_KEY + "\n\n```mermaid\nflowchart TD\n"))  # review #42
+        self.assertEqual(tm.FLOW_KEY, "Arrow A → B: A imports B. Label: what A uses from B. Yellow = changed in"
+                         " this change · grey = unchanged neighbour · green = new import · red dashed = removed import.")
         self.assertTrue(md.endswith("```\n\nNot in diagram (no imports): tickets.md +2 −2\n\n"
                                     "Tests changed: 2 files +136 −1\n"))
 
@@ -179,6 +181,13 @@ class Flow(unittest.TestCase):  # S7.2
         out = tm.render_flow(m, *tm.flow_view(m)[:2])
         self.assertIn('["y.py<br/><small>Store #lt;of#gt; #quot;users#quot;</small>"]', out)
         self.assertIn('["x.py +1 −0"]', out)
+
+    def test_component_key(self):  # review #42
+        m = model([f("a/x.py"), f("b/y.py")], {"a": "changed", "b": "changed"}, {("a", "b"): "added"})
+        md = tm.components_md(m, tm.fit(m))
+        self.assertTrue(md.startswith(tm.COMP_KEY + "\n\n```mermaid\n"))
+        self.assertIn("files in A import files in B", tm.COMP_KEY)
+        self.assertNotIn("Arrow", tm.components_md(model([f("a/x.py")]), "x"))
 
     def test_names_text(self):
         self.assertEqual(tm.names_text(("a",)), "a")
