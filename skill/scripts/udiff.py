@@ -33,6 +33,12 @@ def strip_prefix(p):
     return p[2:] if p[:2] in ("a/", "b/") else p
 
 
+def header_path(s):
+    """The path of a '--- '/'+++ ' line. Git adds a tab after a path with a space
+    (also after a quoted one); a path that ends in a real tab is always quoted."""
+    return strip_prefix(unquote(s[:-1] if s.endswith("\t") else s))
+
+
 def git_line_paths(rest):
     """The two paths of a 'diff --git <a> <b>' line (best effort when not quoted)."""
     m = re.fullmatch(r'("(?:\\.|[^"\\])*"|\S+) ("(?:\\.|[^"\\])*")', rest) or \
@@ -78,13 +84,13 @@ def parse(text):
             left = (1 if oc is None else int(oc), 1 if nc is None else int(nc))
             cur["hunks"].append(hunk)
         elif line.startswith("--- "):
-            cur["old"] = strip_prefix(unquote(line[4:]))
+            cur["old"] = header_path(line[4:])
         elif line.startswith("+++ "):
-            cur["new"] = strip_prefix(unquote(line[4:]))
-        elif line.startswith("rename from "):
-            cur["old"] = unquote(line[len("rename from "):])
-        elif line.startswith("rename to "):
-            cur["new"] = unquote(line[len("rename to "):])
+            cur["new"] = header_path(line[4:])
+        elif line.startswith(("rename from ", "copy from ")):
+            cur["old"] = unquote(line.split(" ", 2)[2])
+        elif line.startswith(("rename to ", "copy to ")):
+            cur["new"] = unquote(line.split(" ", 2)[2])
         elif line.startswith("Binary files ") or line == "GIT binary patch":
             cur["binary"] = True
         elif line.startswith(("new file mode", "deleted file mode")):

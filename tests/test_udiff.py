@@ -85,6 +85,26 @@ class Parse(unittest.TestCase):
         m = next(f for f in files if f["new"] == "m.py")
         self.assertEqual(m["hunks"][0]["lines"], [(" ", "1"), ("-", "2"), ("+", "TWO"), (" ", "3")])
 
+    def test_spaces_in_paths(self):  # review #20: git adds a tab after a path with a space
+        r = new_repo(self)
+        r.commit("b", {"my file.txt": "a\n", "sp old.txt": "".join(f"{i}\n" for i in range(40)),
+                       "gone file.txt": "g\n", "q\tsp ace.txt": "q\n"})
+        r.commit("h", {"my file.txt": "b\n", "new file.txt": "n\n", "q\tsp ace.txt": "Q\n"},
+                 delete=["gone file.txt"], rename=[("sp old.txt", "sp new.txt")])
+        files = udiff.parse(gitio.patch("HEAD~1", "HEAD", cwd=str(r.path)))
+        self.assertEqual(sorted(udiff.key(f) for f in files),
+                         sorted((f["old"], f["path"]) for f in gitio.numstat("HEAD~1", "HEAD", cwd=str(r.path))))
+        self.assertEqual(sorted(udiff.key(f) for f in files),
+                         [("gone file.txt", "gone file.txt"), ("my file.txt", "my file.txt"),
+                          ("new file.txt", "new file.txt"), ("q\tsp ace.txt", "q\tsp ace.txt"),
+                          ("sp old.txt", "sp new.txt")])
+
+    def test_header_tab_and_copy(self):
+        a, c = udiff.parse('diff --git "a/x y\\tz" "b/x y\\tz"\n--- "a/x y\\tz"\t\n+++ "b/x y\\tz"\t\n'
+                           "diff --git a/s b/t u\nsimilarity index 90%\ncopy from s\ncopy to t u\n")
+        self.assertEqual(udiff.key(a), ("x y\tz", "x y\tz"))
+        self.assertEqual(udiff.key(c), ("s", "t u"))
+
 
 if __name__ == "__main__":
     unittest.main()
