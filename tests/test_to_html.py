@@ -57,8 +57,15 @@ class Rows(unittest.TestCase):
             (11, "a", "del", 21, "A", "add"),
             (12, "b", "del", 22, "x", "add"),
             (13, "z", "del", 23, "Z", "add"),
-            ("", "", "none", 24, "y", "add"),
-            ("meta", "\\ No newline at end of file")])
+            ("", "", "none", 24, "y", "add nonl")])
+
+    def test_no_newline_keeps_pairs(self):  # review #26: the marker goes on its side, no flush
+        h = {"old": 1, "new": 1, "lines": [(" ", "a"), ("-", "b"), ("\\", " No newline at end of file"),
+                                           ("+", "c")]}
+        self.assertEqual(to_html.rows(h), [(1, "a", "", 1, "a", ""), (2, "b", "del nonl", 2, "c", "add")])
+        h = {"old": 1, "new": 1, "lines": [("-", "a"), ("+", "b"), (" ", "z"),
+                                           ("\\", " No newline at end of file")]}
+        self.assertEqual(to_html.rows(h), [(1, "a", "del", 1, "b", "add"), (2, "z", "nonl", 2, "z", "nonl")])
 
 
 class Page(unittest.TestCase):
@@ -97,7 +104,8 @@ class Page(unittest.TestCase):
         self.assertIn('<div class="ln ">1</div><div class="c ">keep &lt;x&gt; &amp; "q"</div>', p)
         self.assertIn('<div class="ln none"></div><div class="c none"></div>'
                       '<div class="ln r add">4</div><div class="c add">three</div>', p)
-        self.assertIn('<div class="meta">\\ No newline at end of file</div>', p)
+        self.assertIn('<div class="c add nonl">n2</div>', p)
+        self.assertIn(".c.nonl::after", p)
         self.assertNotIn("<x>", p)
 
     def test_headers(self):
@@ -159,7 +167,7 @@ class Page(unittest.TestCase):
                               "\\ No newline at end of file\n")
         self.assertIn('<div class="c del">1</div>', p)
         self.assertIn('<div class="c del">2</div>', p)
-        self.assertIn('<div class="c add">target</div>', p)
+        self.assertIn('<div class="c add nonl">target</div>', p)
         self.assertIn('<span class="note">type change: file \u2192 symlink</span>', p)
         self.assertEqual(to_html.kind("160000"), "submodule")
 

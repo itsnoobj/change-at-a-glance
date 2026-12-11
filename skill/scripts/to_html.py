@@ -47,10 +47,11 @@ details.file:not([open]) .show { display: inline; }
 .del { background: var(--del); } .ln.del { background: var(--del-ln); }
 .add { background: var(--add); } .ln.add { background: var(--add-ln); }
 .none { background: var(--none); }
-.hunk, .meta { grid-column: 1 / -1; color: var(--muted); }
-.hunk { background: var(--hunk); }
+.hunk { grid-column: 1 / -1; color: var(--muted); background: var(--hunk); }
 .ctl, .warn { color: #fff; background: #cf222e; border-radius: 3px; }
 .ctl { padding: 0 2px; } .warn { font: 600 11px system-ui, sans-serif; padding: 1px 6px; margin-left: 8px; }
+.c.nonl::after { content: "no newline at end of file"; margin-left: 8px; padding: 0 4px; border-radius: 3px;
+                 font: 11px system-ui, sans-serif; color: var(--muted); border: 1px solid var(--line); }
 .msg { padding: 8px 10px; color: var(--muted); }
 """
 
@@ -70,16 +71,17 @@ def hidden(pf):
 
 
 def rows(hunk):
-    """Split-view rows of one hunk: (old_no, old_text, old_kind, new_no, new_text, new_kind)
-    or ("meta", text). A run of removed lines pairs with the next run of added lines."""
-    out, o, n, dels, adds = [], hunk["old"], hunk["new"], [], []
+    """Split-view rows of one hunk: (old_no, old_text, old_kind, new_no, new_text, new_kind).
+
+    A run of removed lines pairs with the next run of added lines. A '\\ No
+    newline at end of file' line adds "nonl" to the kind of the line before it.
+    """
+    out, o, n, dels, adds, last = [], hunk["old"], hunk["new"], [], [], []
+    none = ["", "", "none"]
 
     def flush():
         for i in range(max(len(dels), len(adds))):
-            d = dels[i] if i < len(dels) else None
-            a = adds[i] if i < len(adds) else None
-            out.append((d[0] if d else "", d[1] if d else "", "del" if d else "none",
-                        a[0] if a else "", a[1] if a else "", "add" if a else "none"))
+            out.append((dels[i] if i < len(dels) else none, adds[i] if i < len(adds) else none))
         dels.clear()
         adds.clear()
 
@@ -87,20 +89,23 @@ def rows(hunk):
         if kind == "-":
             if adds:
                 flush()
-            dels.append((o, text))
+            dels.append([o, text, "del"])
+            last = [dels[-1]]
             o += 1
         elif kind == "+":
-            adds.append((n, text))
+            adds.append([n, text, "add"])
+            last = [adds[-1]]
             n += 1
         elif kind == "\\":
-            flush()
-            out.append(("meta", "\\" + text))
+            for x in last:
+                x[2] = (x[2] + " nonl").strip()
         else:
             flush()
-            out.append((o, text, "", n, text, ""))
+            last = [[o, text, ""], [n, text, ""]]
+            out.append(tuple(last))
             o, n = o + 1, n + 1
     flush()
-    return out
+    return [(*a, *b) for a, b in out]
 
 
 def grid(pf):
@@ -109,9 +114,6 @@ def grid(pf):
     for h in pf["hunks"]:
         out.append(f'<div class="hunk">{esc(h["header"])}</div>')
         for r in rows(h):
-            if r[0] == "meta":
-                out.append(f'<div class="meta">{esc(r[1])}</div>')
-                continue
             ol, ot, ok, nl, nt, nk = r
             out.append(f'<div class="ln {ok}">{ol}</div><div class="c {ok}">{esc(ot)}</div>'
                        f'<div class="ln r {nk}">{nl}</div><div class="c {nk}">{esc(nt)}</div>')
