@@ -74,7 +74,8 @@ def mapper(rules):
 
 
 def supported(path):
-    return path.endswith(PY_EXT + JS_EXT)
+    """Python or JS/TS by extension, or a file with no extension (maybe a script)."""
+    return path.endswith(PY_EXT + JS_EXT) or "." not in posixpath.basename(path)
 
 
 # ---------- raw imports of one file (cached per blob by the caller) ----------
@@ -105,8 +106,12 @@ def js_imports(text):
 
 
 def raw_imports(path, data):
-    text = data.decode("utf-8", "replace")
-    return py_imports(text) if path.endswith(PY_EXT) else js_imports(text)
+    """Imports of one file. A file with no extension counts only with a python shebang."""
+    if path.endswith(JS_EXT):
+        return js_imports(data.decode("utf-8", "replace"))
+    if not path.endswith(PY_EXT) and not re.match(rb"#![^\n]*python", data):
+        return []
+    return py_imports(data.decode("utf-8", "replace"))
 
 
 # ---------- resolve imports against the file list at one revision ----------
@@ -195,10 +200,10 @@ def resolve_js(path, spec, files):
 def resolve(path, imports, files, idx=None):
     out = set()
     for imp in imports:
-        if path.endswith(PY_EXT):
-            out.update(resolve_py(path, imp, files, idx))
-        else:
+        if path.endswith(JS_EXT):
             out.update(resolve_js(path, imp, files))
+        else:
+            out.update(resolve_py(path, imp, files, idx))
     out.discard(path)
     return out
 

@@ -75,6 +75,12 @@ class Python(unittest.TestCase):
                    "x/pkg/mod.py": "", "y/dup.py": "", "z/dup.py": ""})
         self.assertEqual(g["edges"], {("tests", "skill"), ("tests", "x")})
 
+    def test_python_script_without_extension(self):
+        g = build({"bin/tool": "#!/usr/bin/env python3\nimport lib.x\n", "lib/x.py": "",
+                   "bin/notes": "import lib.x\n", "Makefile": "all:\n"})
+        self.assertEqual(g["edges"], {("bin", "lib")})
+        self.assertFalse(graph.supported("README.md"))
+
     def test_syntax_error_ignored(self):
         self.assertEqual(graph.py_imports("def (:\n"), [])
         self.assertEqual(graph.py_imports("x = 1\0"), [])

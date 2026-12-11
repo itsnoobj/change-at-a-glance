@@ -1,0 +1,6 @@
+# vchange components for this repo (component: glob, glob; first match wins)
+git: skill/scripts/gitio.py
+model: skill/scripts/change.py, skill/scripts/graph.py
+render: skill/scripts/to_*.py
+hosts: skill/scripts/hosts.py
+cli: skill/scripts/vchange, skill/**
