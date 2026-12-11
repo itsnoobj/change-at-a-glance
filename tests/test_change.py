@@ -46,6 +46,18 @@ class Model(unittest.TestCase):
         self.assertEqual(ch["diff"]["nodes"], {"lib": "changed", "new": "added", "core": "added"})
         self.assertEqual(change.fmt_lines({"added": None}), "binary")
 
+    def test_two_dot_uses_merge_base(self):  # review #13
+        r = new_repo(self)
+        r.commit("b", {"app/a.py": "a\n"})
+        r.git("checkout", "-q", "-b", "feature")
+        r.commit("f", {"app/b.py": "b\n"})
+        r.git("checkout", "-q", "main")
+        r.commit("t", {"auth/sso.py": "s\n"})
+        for spec in ("main..feature", "main...feature"):
+            ch = change.collect(spec, cwd=str(r.path))
+            self.assertEqual([f["path"] for f in ch["files"]], ["app/b.py"], spec)
+            self.assertEqual(ch["diff"]["nodes"], {"app": "changed"}, spec)
+
 
 if __name__ == "__main__":
     unittest.main()

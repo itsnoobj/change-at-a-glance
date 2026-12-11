@@ -10,7 +10,8 @@
                            put the diagram in GitLab MR N's description (needs glab)
   vchange help             show this help
 
-RANGE is base..head or base...head (three dots = from the merge base).
+RANGE is base...head: the change from the merge base of base and head to head.
+base..head is the same (new commits on base never show as removed).
 Default for diff and open: origin/main...HEAD, else main...HEAD.
 Default for pr/mr: <base branch>...<head branch> of the PR/MR (local or origin/).
 pr/mr replace only the block between <!-- vchange:start --> and

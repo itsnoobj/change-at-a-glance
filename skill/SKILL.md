@@ -12,13 +12,13 @@ The diagram is made by a script from git. Do not read the diagram text; read onl
 | User says | Run | Reply with |
 |---|---|---|
 | "diagram this branch" / "visualize the change" | `vchange diff \| head -1` | that line |
-| "diagram main..feature" | `vchange diff main..feature \| head -1` | that line |
+| "diagram main...feature" | `vchange diff main...feature \| head -1` | that line |
 | "show it" / "open the diagram" | `vchange open` | the path it prints |
 | "add the diagram to PR 12" | `vchange pr 12` | the 1 line it prints |
 | "add the diagram to MR 7" (GitLab) | `vchange mr 7` | the 1 line it prints |
 | "what would it put in the PR?" | `vchange pr 12 --dry-run \| head -1` | that line |
 
-- Range: `base..head` or `base...head` (three dots = from the merge base). Default: `origin/main...HEAD`, else `main...HEAD`.
+- Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/main...HEAD`, else `main...HEAD`.
 - `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
 - Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · Tickets: S1.2, T1.2.3`.
 - Exit 1 = git, gh, or glab error. Exit 2 = bad usage. The error is one line on stderr.

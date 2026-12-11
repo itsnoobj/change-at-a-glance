@@ -40,7 +40,7 @@ vchange --help
 | You want | Run |
 |---|---|
 | The diagram of your branch, as Markdown | `vchange diff` (default `origin/main...HEAD`, else `main...HEAD`) |
-| The diagram of a range | `vchange diff main..feature` |
+| The diagram of a range | `vchange diff main...feature` |
 | The diagram in the browser | `vchange open` |
 | The diagram in a GitHub PR body | `vchange pr 12` |
 | The diagram in a GitLab MR description | `vchange mr 7` |
@@ -98,7 +98,7 @@ There is no LLM in this path.
 <summary><b>Ranges</b></summary>
 
 - `base...head` (three dots): the change from the merge base. This is what a PR shows.
-- `base..head` (two dots): the change from `base` as given.
+- `base..head` (two dots) is the same: vchange always starts from the merge base, so new commits on `base` never show as removed.
 - `vchange pr N` and `vchange mr N` use `<base branch>...<head branch>` of the PR or MR. If the head branch is checked out, they use `HEAD`. Branches are found locally or as `origin/<name>`. Use `--range` to set the range yourself.
 
 </details>

@@ -47,14 +47,16 @@ def parse_range(spec):
     return m.group(1), m.group(3), m.group(2) == "..."
 
 
-def base_commit(base, head, three_dot, cwd=None):
-    """The commit that the change starts from: the merge base for '...', else base."""
+def base_commit(base, head, three_dot=True, cwd=None):
+    """The commit that the change starts from: the merge base of base and head.
+
+    Also for 'a..b' (three_dot False): new commits on base are not part of the
+    change, so they must not show as removed.
+    """
     for r in (base, head):
         if not exists(r, cwd):
             raise GitError(f"unknown revision: {r}")
-    if three_dot:
-        return git(["merge-base", base, head], cwd).strip()
-    return git(["rev-parse", f"{base}^{{commit}}"], cwd).strip()
+    return git(["merge-base", base, head], cwd).strip()
 
 
 def _unquote(p):
@@ -97,10 +99,9 @@ def parse_numstat(text):
     return sorted(out, key=lambda f: (f["path"], f["old"]))
 
 
-def numstat(base, head, three_dot, cwd=None):
-    """Changed files between base and head (merge base for three_dot)."""
-    sep = "..." if three_dot else ".."
-    return parse_numstat(git(["diff", "--numstat", "-M", f"{base}{sep}{head}", "--"], cwd))
+def numstat(base, head, three_dot=True, cwd=None):
+    """Changed files from the merge base of base and head to head (also for '..')."""
+    return parse_numstat(git(["diff", "--numstat", "-M", f"{base}...{head}", "--"], cwd))
 
 
 def ls_tree(rev, cwd=None):
