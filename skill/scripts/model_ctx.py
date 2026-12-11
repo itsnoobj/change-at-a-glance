@@ -10,6 +10,44 @@ import graph
 MAX_SOURCES = 150  # source file lines in --context, then +k more
 MAX_NAMES = 8  # imported names on one edge line, then +k
 MAX_DRIFT = 60  # drift lines, then +k more
+MAX_FOLDERS = 40  # folder groups in --context
+MIN_SPLIT = 100  # a folder with more files than this (and than 1/10 of the repo) is split
+MAX_EDGE_LINES = 80  # import edge lines, then +k more
+
+
+def folder_groups(paths, cap=MAX_FOLDERS):
+    """{path: folder group} ('' = the root files). The top folders, then the
+    biggest group is split into its subfolders while it has more than
+    MIN_SPLIT files and 1/10 of all files, max cap groups. Files of a group
+    that are not in a subfolder that got its own group stay in the group."""
+    of = {p: p.split("/", 1)[0] if "/" in p else "" for p in paths}
+    members, done = {}, set()
+    for p, g in of.items():
+        members.setdefault(g, []).append(p)
+    while True:
+        big = sorted((-len(ps), g) for g, ps in members.items()
+                     if g and g not in done and len(ps) > max(MIN_SPLIT, len(paths) // 10))
+        if not big:
+            return of
+        g = big[0][1]
+        done.add(g)
+        subs = {}
+        for p in members[g]:
+            rest = p[len(g) + 1:]
+            if "/" in rest:
+                subs.setdefault(g + "/" + rest.split("/", 1)[0], []).append(p)
+        room = max(cap - len(members), 0)
+        for _, sub in sorted((-len(ps), sub) for sub, ps in subs.items())[:room]:
+            members[sub] = subs[sub]
+            for p in subs[sub]:
+                of[p] = sub
+        members[g] = [p for p in members[g] if of[p] == g]
+        if not members[g]:
+            del members[g]
+
+
+def folder_name(g):
+    return g + "/" if g else graph.ROOT
 
 
 def snapshot(cwd=None):
@@ -58,12 +96,21 @@ def context(cwd=None):
     """The compact, deterministic dump for an agent (see the module doc)."""
     model, comp, tree, g, docs = snapshot(cwd)
     paths = sorted(tree)
+    group = folder_groups(paths).get
     folders = {}
     for p in paths:
-        folders[graph.component(p)] = folders.get(graph.component(p), 0) + 1
+        folders[group(p)] = folders.get(group(p), 0) + 1
     tests = [p for p in paths if graph.is_test(p)]
-    sources = [f"{p}: {docs[p]}" if docs[p] else p for p in paths
-               if not graph.is_test(p) and (p.endswith(graph.PY_EXT + graph.JS_EXT) or docs[p])]
+    src = [p for p in paths if not graph.is_test(p) and (p.endswith(graph.PY_EXT + graph.JS_EXT) or docs[p])]
+    if len(src) > MAX_SOURCES:  # each folder group gets its share, so no folder is left out
+        share, seen, first, rest = max(2, MAX_SOURCES // len(folders)), {}, [], []
+        for p in src:
+            seen[group(p)] = seen.get(group(p), 0) + 1
+            (first if seen[group(p)] <= share else rest).append(p)
+        src = first + rest
+    sources = [f"{p}: {docs[p]}" if docs[p] else p for p in src]
+    if not model["components"]:  # no model: the edges between folder groups
+        comp = lambda p: folder_name(group(p))  # noqa: E731
     names = {}
     for (a, b), ns in g["files"].items():
         if graph.is_test(a):  # a test is not architecture (see graph.build)
@@ -84,10 +131,11 @@ def context(cwd=None):
            "  system ID | name · person ID | name [| type] · external ID | name [| type [| db]]",
            "  component ID | name | type | glob, glob | responsibility · edge A -> B | label",
            "Map every file (type Tests or Docs: not a box). Label every import edge with a verb.", "",
-           "## Folders", " · ".join(f"{k} {v}" for k, v in sorted(folders.items())), "",
+           "## Folders", " · ".join(f"{folder_name(k)} {v}" for k, v in sorted(folders.items())), "",
            f"## Source files (path: first docstring or comment line; {len(tests)} test files not listed)"]
     out += capped(sources, MAX_SOURCES, "source files")
-    out += ["", "## Import edges (component -> component: imported names)"] + (edges or ["none"])
+    out += ["", "## Import edges (component -> component: imported names)"]
+    out += capped(edges, MAX_EDGE_LINES, "edges") or ["none"]
     out += ["", "## Model lines (arch.map)"] + (model["lines"] or ["none"])
     out += ["", "## Drift"]
     if d is None:

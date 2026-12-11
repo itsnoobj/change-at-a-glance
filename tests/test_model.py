@@ -4,6 +4,7 @@ import unittest
 from _util import ROOT, chdir, load_cli, new_repo, quiet
 import change
 import graph
+import model_ctx
 
 cli = load_cli()
 
@@ -82,7 +83,7 @@ class Cli(unittest.TestCase):
     def test_context(self):
         code, out, _ = self.run_cli("model", "--context")
         self.assertEqual(code, 0)
-        self.assertIn("## Folders\n(root) 2 · cli 1 · core 1 · tests 1\n", out)
+        self.assertIn("## Folders\n(root) 2 · cli/ 1 · core/ 1 · tests/ 1\n", out)
         self.assertIn("cli/main.py: The entry point.\n", out)
         self.assertIn("core/c.py: Core logic.\n", out)
         self.assertNotIn("tests/test_c.py:", out)  # test files are counted, not listed
@@ -92,6 +93,25 @@ class Cli(unittest.TestCase):
         self.assertIn("## Drift\nnone\n", out)
         self.assertNotIn("SECRET", out)  # no file contents
         self.assertEqual(out, self.run_cli("model", "--context")[1])  # deterministic
+
+    def test_big_folder_is_split(self):  # S9.5: a repo with one src/ folder gave one component
+        self.addCleanup(setattr, model_ctx, "MIN_SPLIT", model_ctx.MIN_SPLIT)
+        model_ctx.MIN_SPLIT = 6
+        files = {f"src/app/ui/v{i}.py": "import src.app.data.d0\n" for i in range(8)}
+        files.update({f"src/app/data/d{i}.py": f'"""Data {i}."""\n' for i in range(4)})
+        files.update({"src/app/main.py": "import src.app.ui.v0\n", "src/x.py": ""})
+        self.r.commit("big", files)
+        (self.r.path / "arch.map").write_text("")
+        code, out, _ = self.run_cli("model", "--context")
+        self.assertIn("## Folders\n(root) 2 · cli/ 1 · core/ 1 · src/ 1 · src/app/ 1 · src/app/data/ 4"
+                      " · src/app/ui/ 8 · tests/ 1\n", out)
+        self.assertIn("src/app/ -> src/app/ui/: src.app.ui.v0\n", out)
+        self.assertIn("src/app/ui/ -> src/app/data/: src.app.data.d0\n", out)
+        model_ctx.MAX_SOURCES = 6  # more source files than the cap: each folder gets its share
+        self.addCleanup(setattr, model_ctx, "MAX_SOURCES", 150)
+        out = self.run_cli("model", "--context")[1]
+        self.assertIn("src/app/data/d0.py: Data 0.\n", out)
+        self.assertIn("src/app/ui/v0.py\n", out)
 
     def test_usage(self):
         self.assertEqual(self.run_cli("model")[0], 2)
