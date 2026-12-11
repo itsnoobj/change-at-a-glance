@@ -45,12 +45,12 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [x] 📘 🟢 **S2.3 GitLab MR support** — same as S2.1 with `glab mr update` — blocked by: S2.1
     > dod: unit test with a fake `glab` passes
 
-- [ ] 🏔️ ⚪ **E3 Package like the sister project** — skill, install, tests, CI, README
+- [ ] 🏔️ 🟡 **E3 Package like the sister project** — skill, install, tests, CI, README
   > invariant: copy tickets-at-a-glance layout (`skill/SKILL.md`, `skill/scripts/`, `install.sh`, `tests/`)
   > dod: `install.sh` puts `vchange` on PATH; tests ≥ 90% line coverage; CI on Python 3.10 and 3.13
-  - [ ] 📘 ⚪ **S3.1 Skill + install.sh** — agent reads only a 1-line summary
+  - [x] 📘 🟢 **S3.1 Skill + install.sh** — agent reads only a 1-line summary
     > dod: `./install.sh` then `vchange --help` works; `--uninstall` removes it
-  - [ ] 📘 ⚪ **S3.2 Tests and CI** — one test file per script, coverage ≥ 90%
+  - [ ] 📘 🟡 **S3.2 Tests and CI** — one test file per script, coverage ≥ 90%
     > dod: `python3 -m unittest` green; coverage report ≥ 90%
   - [ ] 📘 ⚪ **S3.3 Layered README with a real screenshot** — 10 s → 1 min → 5 min
     > dod: README shows a PNG of a rendered change diagram
