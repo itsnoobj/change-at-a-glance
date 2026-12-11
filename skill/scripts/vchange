@@ -3,7 +3,7 @@
 
   vchange diff [RANGE]     print summary + Mermaid diagram for RANGE to stdout
   vchange open [RANGE] [--no-open]
-                           write vchange.view.html (repo root), open it in the browser
+                           write vchange.view.html, open it in the browser
   vchange pr N [--range RANGE] [--dry-run]
                            put the diagram in GitHub PR N's body (needs gh)
   vchange mr N [--range RANGE] [--dry-run]
@@ -17,6 +17,7 @@ Default for pr/mr: the base and head commits of the PR/MR (fetched from origin
 if missing), shown as <base branch>...<head branch>.
 pr/mr replace only the block between <!-- vchange:start --> and
 <!-- vchange:end --> (appended if missing). --dry-run prints the new body.
+Line 1 of stdout is always the 1-line summary.
 Exit codes: 0 ok, 1 git error, 2 bad usage.
 """
 import os
@@ -58,12 +59,14 @@ def cmd_open(args):
     if len(args) > 1:
         return fail("open takes at most one RANGE", 2)
     spec = args[0] if args else gitio.default_range()
-    page = to_html.render(change.collect(spec))
+    ch = change.collect(spec)
+    page = to_html.render(ch)
     path = os.path.join(gitio.toplevel(), "vchange.view.html")
     with open(path, "w", encoding="utf-8") as f:
         f.write(page)
     if not no_open:
         open_browser(path)
+    print(change.summary(ch)[0])
     print(path)
     return 0
 
@@ -115,10 +118,11 @@ def update_body(host, args):
         label = f"{base}...{head if head != base else pr['head_sha'][:7]}"
     ch = change.collect(spec, branch=head, label=label)
     new = hosts.splice(body, to_mermaid.markdown(ch))
+    first = change.summary(ch)[0]
     if dry:
+        print(f"{host.kind} #{n} dry run · {first}")
         sys.stdout.write(new)
         return 0
-    first = change.summary(ch)[0]
     if new.replace("\r\n", "\n") == body.replace("\r\n", "\n"):  # GitHub may store CRLF
         print(f"{host.kind} #{n} unchanged · {first}")
         return 0
@@ -154,5 +158,16 @@ def main(argv=None):
         return fail(str(e), 1)
 
 
+def entry():
+    """main() for the command line: a closed pipe (`vchange diff | head -1`) is not an error."""
+    try:
+        code = main()
+        sys.stdout.flush()
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # no 2nd error at exit
+        code = 0
+    return code
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(entry())

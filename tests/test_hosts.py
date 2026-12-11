@@ -139,7 +139,9 @@ class Fake(unittest.TestCase):
     def test_dry_run_and_range(self):
         code, out, _ = self.run_cli("7", "--dry-run", "--range", "main..HEAD")
         self.assertEqual(code, 0)
-        self.assertIn("vchange main..HEAD", out)
+        first, rest = out.split("\n", 1)  # review #11: line 1 is the summary, then the body
+        self.assertRegex(first, r"^(PR|MR) #7 dry run · vchange main\.\.HEAD: 1 files")
+        self.assertTrue(rest.startswith("My PR text."))
         self.assertNotIn("edits", self.get_state())
 
     def test_head_by_sha_not_by_branch_name(self):  # review #3

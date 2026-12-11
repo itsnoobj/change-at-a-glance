@@ -58,6 +58,22 @@ class Diff(Base):
         self.assertEqual(code, 0)
         self.assertIn("vchange diff", out)
 
+    def test_broken_pipe_is_quiet(self):  # review #10: `vchange diff | head -1`
+        p = subprocess.Popen([sys.executable, str(SCRIPTS / "vchange"), "diff", "HEAD~3..HEAD"],
+                             cwd=self.r.path, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p.stdout.close()  # no reader: the first write raises EPIPE
+        err = p.stderr.read()
+        self.assertEqual((p.wait(), err), (0, b""))
+        p.stderr.close()
+
+    def test_entry_broken_pipe(self):
+        with mock.patch.object(cli, "main", side_effect=BrokenPipeError), \
+                mock.patch.object(cli.os, "dup2") as dup2, mock.patch.object(cli.os, "open", return_value=99):
+            self.assertEqual(cli.entry(), 0)
+        dup2.assert_called_once_with(99, sys.stdout.fileno())
+        with mock.patch.object(cli, "main", return_value=2):
+            self.assertEqual(cli.entry(), 2)
+
     def test_subprocess_entry(self):
         p = subprocess.run([sys.executable, str(SCRIPTS / "vchange"), "diff", "HEAD~1..HEAD"],
                            cwd=self.r.path, capture_output=True, text=True)
@@ -71,7 +87,9 @@ class Open(Base):
             code, out, err = self.run_cli("open", "HEAD~3..HEAD", "--no-open")
         self.assertEqual(code, 0, err)
         path = str(self.r.path / "vchange.view.html")
-        self.assertEqual(out, path + "\n")
+        first, second = out.splitlines()  # review #11: line 1 is the summary for every command
+        self.assertTrue(first.startswith("vchange HEAD~3..HEAD: 3 files"), first)
+        self.assertEqual(second, path)
         self.assertIn("flowchart LR", open(path).read())
         popen.assert_not_called()
 
@@ -80,7 +98,7 @@ class Open(Base):
             with mock.patch.object(cli, "Popen") as popen, mock.patch.object(sys, "platform", plat):
                 code, out, _ = self.run_cli("open", "HEAD~1..HEAD")
             self.assertEqual(code, 0)
-            self.assertEqual(popen.call_args[0][0], [tool, out.strip()])
+            self.assertEqual(popen.call_args[0][0], [tool, out.splitlines()[1]])
         with mock.patch.object(cli, "Popen", side_effect=OSError):
             self.assertEqual(self.run_cli("open", "HEAD~1..HEAD")[0], 0)
 

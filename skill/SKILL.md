@@ -5,7 +5,7 @@ description: Make a color-coded Mermaid diagram of a git change (components, imp
 
 # vchange
 
-The diagram is made by a script from git. Do not read the diagram text; read only the first line of output.
+The diagram is made by a script from git. Do not read the diagram text. Line 1 of stdout is always a 1-line summary; read only that line (`| head -1`).
 
 ## Commands
 
@@ -13,10 +13,10 @@ The diagram is made by a script from git. Do not read the diagram text; read onl
 |---|---|---|
 | "diagram this branch" / "visualize the change" | `vchange diff \| head -1` | that line |
 | "diagram main...feature" | `vchange diff main...feature \| head -1` | that line |
-| "show it" / "open the diagram" | `vchange open` | the path it prints |
-| "add the diagram to PR 12" | `vchange pr 12` | the 1 line it prints |
+| "show it" / "open the diagram" | `vchange open` | line 1, and the path on line 2 |
+| "add the diagram to PR 12" | `vchange pr 12` | the 1 line it prints (`PR #12 updated · vchange …`) |
 | "add the diagram to MR 7" (GitLab) | `vchange mr 7` | the 1 line it prints |
-| "what would it put in the PR?" | `vchange pr 12 --dry-run \| head -1` | that line |
+| "what would it put in the PR?" | `vchange pr 12 --dry-run \| head -1` | that line (`PR #12 dry run · vchange …`); the new body follows it |
 
 - Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/main...HEAD`, else `main...HEAD`.
 - `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
