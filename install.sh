@@ -8,6 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd -P)"
 SKILL="$REPO/skill"
 BIN="$HOME/.local/bin"
+MARK="<!-- written by change-at-a-glance/install.sh -->"
 MODE="${1:-install}"
 
 say()  { printf '%s\n' "$*"; }
@@ -30,7 +31,7 @@ link() {
   say "linked  $dst -> $src"
 }
 
-# unlink_ours DST: remove DST only if it is a symlink into this repo.
+# unlink DST: remove DST only if it is a symlink into this repo.
 unlink_ours() {
   local dst="$1"
   if [ -L "$dst" ]; then
@@ -41,6 +42,16 @@ unlink_ours() {
   fi
 }
 
+kiro_file() {
+  cat <<EOF
+---
+inclusion: always
+---
+$MARK
+For change diagrams (visualize a diff, branch, PR or MR; the architecture or history of a change), follow $SKILL/SKILL.md.
+EOF
+}
+
 install() {
   link "$SKILL/scripts/vchange" "$BIN/vchange"
   case ":$PATH:" in
@@ -49,12 +60,26 @@ install() {
   esac
   if [ -d "$HOME/.claude" ]; then link "$SKILL" "$HOME/.claude/skills/vchange"; else say "skip    Claude Code (no ~/.claude)"; fi
   if [ -d "$HOME/.codex" ];  then link "$SKILL" "$HOME/.codex/skills/vchange";  else say "skip    Codex (no ~/.codex)"; fi
+  if [ -d "$HOME/.kiro" ]; then
+    local f="$HOME/.kiro/steering/vchange.md"
+    if [ -e "$f" ] && ! grep -qF "$MARK" "$f"; then
+      warn "$f exists and was not written by this script; skipped"
+    else
+      mkdir -p "$(dirname "$f")"
+      kiro_file > "$f"
+      say "wrote   $f"
+    fi
+  else
+    say "skip    Kiro (no ~/.kiro)"
+  fi
 }
 
 uninstall() {
   unlink_ours "$BIN/vchange"
   unlink_ours "$HOME/.claude/skills/vchange"
   unlink_ours "$HOME/.codex/skills/vchange"
+  local f="$HOME/.kiro/steering/vchange.md"
+  if [ -f "$f" ] && [ ! -L "$f" ] && grep -qF "$MARK" "$f"; then rm "$f"; say "removed $f"; fi
 }
 
 case "$MODE" in

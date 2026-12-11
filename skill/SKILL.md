@@ -1,36 +1,56 @@
 ---
-name: vchange
-description: Make color-coded Mermaid diagrams of a git change (a component diagram with import counts, and a file flow diagram of the changed files linked by their imports, with ticket IDs) with a file table, using the `vchange` CLI (no LLM). It also writes a history page with one diagram and file table per story, and puts the diagram in a GitHub PR or GitLab MR description. Use when the user asks to visualize, diagram, or summarize a diff, branch, commit range, PR, or MR, asks how the architecture changed story by story, or asks to add a change diagram to a PR/MR.
+name: change-at-a-glance
+description: Draw color-coded Mermaid diagrams of a git change with the `vchange` CLI (no LLM) — a component architecture diagram with import counts, a file flow diagram of the changed files linked by their imports, and a file table, with ticket IDs. Puts them in a GitHub PR or GitLab MR description, and writes a history page with one diagram per story. Use when the user asks for a change diagram, the architecture of this change/PR/MR/branch, "what did this branch change", to visualize or diagram the diff, the history of changes story by story, to update the PR description with a diagram, or types /vchange.
 ---
 
 # vchange
 
-The diagram is made by a script from git. Do not read the diagram text. Line 1 of stdout is always a 1-line summary; read only that line (`| head -1`).
+A script draws the diagrams from git. Line 1 of stdout is always a 1-line summary. Read only that line.
 
-## Commands
+## When invoked: pick the first case that applies
+
+| Case | Do |
+|---|---|
+| Arguments are a PR number (`12`, `#12`, a PR URL) | `vchange pr 12` (digits only). For a GitLab MR: `vchange mr 12`. Reply with the 1 line it prints |
+| Arguments say "history" (or "each story", "story by story") | `vchange history --mo`. Reply with line 1 and the `history.md` path |
+| Arguments are a range (`main...feature`, `HEAD~3..HEAD`) | `vchange diff RANGE \| head -1`, then `vchange report RANGE`. Reply with the summary line and the `arch.md` path |
+| Arguments ask for something else (see Examples) | Do it |
+| No arguments, on a branch | `vchange diff \| head -1` (default base), then `vchange report`. Reply with the summary line and the `arch.md` path |
+| No arguments, on the default branch | `vchange diff HEAD~1..HEAD \| head -1`. Reply with that line. Offer `vchange history` in one line |
+
+## Examples: request → action
 
 | User says | Run | Reply with |
 |---|---|---|
-| "diagram this branch" / "visualize the change" | `vchange diff \| head -1` | that line |
-| "diagram main...feature" | `vchange diff main...feature \| head -1` | that line |
-| "make a report" / "write the diagram to a file" | `vchange report` | line 1, and the `arch.md` path on line 2 |
+| "what did this branch change?" / "visualize the diff" | `vchange diff \| head -1` | that line |
+| "change diagram of main...feature" | `vchange diff main...feature \| head -1` | that line |
+| "architecture of this change" / "write the diagram to a file" | `vchange report` | line 1, and the `arch.md` path on line 2 |
 | "show it" / "open the diagram" | `vchange open` (same as `vchange report --mo`; without `mo` on `PATH` it only writes the file) | line 1, and the path on line 2 |
-| "open the diagram in mo" | `vchange report --mo` (opens `arch.md` in `mo`; only with this flag) | line 1, and the path on line 2 |
-| "show the history" / "the architecture for each story" | `vchange history main...HEAD` (`--mo` opens it; `--by commit`: one section per commit) | line 1 (`vchange history …: N changes · …`), and the `history.md` path on line 2 |
-| "remove the old reports" | `vchange report --clean` (removes the other `.vchange/<base7>...<head7>/` folders) | line 1, and the stderr line `removed N old report folders` |
-| "add the diagram to PR 12" | `vchange pr 12` | the 1 line it prints (`PR #12 updated · vchange …`) |
+| "history of changes" / "the architecture for each story" | `vchange history --mo` (`--by commit`: one section per commit) | line 1 (`vchange history …: N changes · …`), and the `history.md` path |
+| "update the PR description with a diagram" / "add the diagram to PR 12" | `vchange pr 12` | the 1 line it prints (`PR #12 updated · vchange …`) |
 | "add the diagram to MR 7" (GitLab) | `vchange mr 7` | the 1 line it prints |
-| "what would it put in the PR?" | `vchange pr 12 --dry-run \| head -1` | that line (`PR #12 dry run · vchange …`); the new body follows it |
+| "what would it put in the PR?" | `vchange pr 12 --dry-run \| head -1` | that line; the new body follows it |
+| "remove the old reports" | `vchange report --clean` | line 1, and the stderr line `removed N old report folders` |
+
+## Run the CLI, never read the generated files
+
+- Read only line 1 of stdout (`| head -1`), plus the path on line 2 for `report`, `open` and `history`.
+- Do not read `arch.md`, `history.md` or the Mermaid text. The user opens them in a viewer.
+- Do not draw or edit a diagram yourself. If the diagram is wrong, change `arch.map` or the code, then run the CLI again.
+- Tell the user they can skip the LLM fully: type `! vchange diff` in Claude Code, or run it in any terminal.
+
+## No LLM in the render path
+
+`git diff` → imports (Python `ast`, JS/TS relative imports) → component graph and file graph at base and head → Mermaid text. The same input gives byte-identical output.
+
+## Reference
 
 - Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master` as base.
 - `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
-- `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, `### Components`, `### File flow`, `### Files`) in the repo root. There is no line-level diff. `.vchange/` goes in `.git/info/exclude`. Old report folders stay until `vchange report --clean`.
-- `vchange history` writes `.vchange/history.md`: one section per change (consecutive first-parent commits with the same leading ticket ID; a commit with no ID is its own change). Each section compares the change with the change before it: component diagram, file flow and file table.
-- The file table under each diagram: biggest files first, max 50 rows.
+- `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, `### Components`, `### File flow`, `### Files`) in the repo root. `.vchange/` goes in `.git/info/exclude`. Old report folders stay until `vchange report --clean`.
+- `vchange history` writes `.vchange/history.md`: one section per change (consecutive first-parent commits with the same leading ticket ID; a commit with no ID is its own change). Each section compares the change with the change before it.
 - Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · Tickets: S1.2, T1.2.3`.
 - Exit 1 = git, gh, or glab error. Exit 2 = bad usage. The error is one line on stderr.
-
-## Components
 
 A component is the first folder of a path (root files: `(root)`). To group in another way, write `arch.map` in the repo root:
 
@@ -40,8 +60,4 @@ api: src/api/**
 core: src/core/**, lib/*.py
 ```
 
-Component diagram (`flowchart TD`): each node is `name · N files +A −D`; an edge label is the count of file imports (`2→3` if it changed). A component with no edge is named in the line `Not in diagram (no imports to or from other components): …` under it.
-
-File flow diagram (`flowchart TD`): the changed files and their direct import neighbours (grey), one subgraph per component; a node has a small second line with the first line of the file's docstring or top comment; an edge label is the imported names (max 3, each max 30 chars, then `+k`). Test files are left out and counted in `Tests changed: …`. Max 40 file nodes and 60 edges (the biggest changed files stay). If the two diagrams are too big, the file flow is dropped first.
-
-Import edges come from Python (`ast`) and JS/TS relative imports. Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged.
+Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged neighbor. Component edge label = count of file imports (`2→3` if it changed). File flow edge label = imported names. Test files are left out of the file flow and counted in `Tests changed: …`.
