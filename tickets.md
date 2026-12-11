@@ -56,9 +56,9 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: README shows a PNG of a rendered change diagram
 
 - [x] 🏔️ 🟢 **E4 Devil's advocate review** — an independent agent attacks the design and the code; fix what is real
-  > dod: findings listed in `docs/review.md`; each one fixed or answered
+  > dod: findings listed in local notes; each one fixed or answered
   - [x] 📘 🟢 **S4.1 Review and fix** — correctness, token cost, determinism, big-repo speed — blocked by: S1.3
-    > dod: `docs/review.md` exists with a status per finding
+    > dod: local notes exists with a status per finding
 
 - [x] 🏔️ 🟢 **E5 Split outputs: arch diagram and side-by-side file diff** — two files per range in their own folder
   > scope: `vchange report <range>` writes `.vchange/<base7>...<head7>/arch.md` + `files.html` · not: changes to `vchange pr` body format beyond using the new arch diagram
@@ -70,7 +70,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: files.html for the E2 range shows `hosts.py` all green on the right and `to_mermaid.py` with one red and one green line side by side
   - [x] 📘 🟢 **S5.3 `vchange report` writes the folder** — `.vchange/` is git-excluded via `.git/info/exclude`; prints summary + 2 paths
     > dod: running twice gives byte-identical files; `git status` stays clean
-  - [x] 📘 🟢 **S5.4 Devil's advocate pass on E5** — independent review; findings appended to `docs/review.md`
+  - [x] 📘 🟢 **S5.4 Devil's advocate pass on E5** — independent review; findings appended to local notes
     > dod: each new finding fixed or answered — blocked by: S5.3
 
 - [x] 🏔️ 🟢 **E6 History: architecture + files for each change** — one Markdown page, one section per change, each compared to the change before it
@@ -95,7 +95,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [x] 📘 🟢 **S7.3 Use both diagrams in history, report, diff and pr** — section order: component diagram, file flow, file table
     > dod: history.md for this repo renders all blocks with mmdc; PR body stays under the size budget
   - [x] 📘 🟢 **S7.4 Devil's advocate pass on E7** — independent review; fix what is real — blocked by: S7.3
-    > dod: findings appended to docs/review.md, each fixed or answered
+    > dod: findings appended to local notes, each fixed or answered
 
 - [ ] 🏔️ 🟡 **E8 Publish as change-at-a-glance** — public GitHub repo, skill easy to call, same shape as tickets-at-a-glance
   > scope: repo prep, install, push, CI green · not: new features
