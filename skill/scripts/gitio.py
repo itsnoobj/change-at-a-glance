@@ -114,20 +114,23 @@ def parse_numstat(text):
     return sorted(out, key=lambda f: (f["path"], f["old"]))
 
 
+# Flags for every `git diff`: they pin the output against user config (color.ui,
+# diff.external, textconv, diff.noprefix, diff.mnemonicPrefix, diff.relative).
+DIFF_FLAGS = ["-M", "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative",
+              "--src-prefix=a/", "--dst-prefix=b/"]
+
+
 def numstat(base, head, three_dot=True, cwd=None):
     """Changed files from the merge base of base and head to head (also for '..')."""
-    return parse_numstat(git(["diff", "--numstat", "-z", "-M", f"{base}...{head}", "--"], cwd))
+    return parse_numstat(git(["diff", "--numstat", "-z", *DIFF_FLAGS, f"{base}...{head}", "--"], cwd))
 
 
 def patch(base, head, cwd=None):
     """Unified diff text (-U3, renames) from the merge base of base and head to head.
 
-    Flags pin the format against user config: no color, no external diff or
-    textconv, a/ and b/ prefixes, full paths, short submodule lines.
+    DIFF_FLAGS pin the format against user config; submodules give short lines.
     """
-    return git(["diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative",
-                "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/", "-U3",
-                f"{base}...{head}", "--"], cwd)
+    return git(["diff", *DIFF_FLAGS, "--submodule=short", "-U3", f"{base}...{head}", "--"], cwd)
 
 
 def ls_tree(rev, cwd=None, kind="blob"):
@@ -185,7 +188,7 @@ def show(rev, path, cwd=None):
 
 def messages(base_rev, head, cwd=None):
     """Subjects and bodies of the commits in base_rev..head."""
-    return git(["log", "--format=%s%n%b", f"{base_rev}..{head}"], cwd)
+    return git(["log", "--no-color", "--format=%s%n%b", f"{base_rev}..{head}"], cwd)
 
 
 def branch_name(head, cwd=None):

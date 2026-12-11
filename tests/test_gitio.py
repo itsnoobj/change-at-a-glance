@@ -55,6 +55,16 @@ class WithRepo(unittest.TestCase):
         self.assertEqual(got, [("arrow => name.txt", "arrow => name.txt"), ("b/y.py", "c/{y}.py"),
                                ("tab\there.py", "tab\there.py"), ("é.py", "é.py")])
 
+    def test_user_config_does_not_change_numstat(self):  # review #23
+        for k, v in (("diff.relative", "true"), ("diff.noprefix", "true"), ("color.ui", "always"),
+                     ("diff.external", "false")):
+            self.r.git("config", k, v)
+        sub = str(self.r.path / "a")
+        files = gitio.numstat("main", "feat", True, sub)
+        self.assertEqual([(f["path"], f["added"], f["deleted"]) for f in files],
+                         [("a/x.py", 2, 1), ("b/y.py", 1, 0)])
+        self.assertIn("diff --git a/b/y.py b/b/y.py", gitio.patch("main", "feat", sub))
+
     def test_unknown_rev(self):
         with self.assertRaises(gitio.GitError):
             gitio.base_commit("nope", "feat", True, self.cwd)
