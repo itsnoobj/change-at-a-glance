@@ -63,7 +63,6 @@ class WithRepo(unittest.TestCase):
         files = gitio.numstat("main", "feat", True, sub)
         self.assertEqual([(f["path"], f["added"], f["deleted"]) for f in files],
                          [("a/x.py", 2, 1), ("b/y.py", 1, 0)])
-        self.assertIn("diff --git a/b/y.py b/b/y.py", gitio.patch("main", "feat", sub))
 
     def test_unknown_rev(self):
         with self.assertRaises(gitio.GitError):

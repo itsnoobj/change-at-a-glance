@@ -88,23 +88,25 @@ class Report(Base):
         sha = lambda r: self.r.git("rev-parse", r).strip()[:7]
         return self.r.path / ".vchange" / f"{sha('HEAD~3')}...{sha('HEAD')}"
 
-    def test_dod_s5_3(self):  # two files, 3 lines, byte-identical twice, git status clean
+    def test_dod_s5_3(self):  # one file, byte-identical twice, git status clean
         with mock.patch.object(cli, "Popen") as popen:
             code, out, err = self.run_cli("report", "HEAD~3...HEAD")
         self.assertEqual(code, 0, err)
         popen.assert_not_called()
-        first, arch, files = out.splitlines()
+        first, arch = out.splitlines()
         self.assertTrue(first.startswith("vchange HEAD~3...HEAD: 3 files"), first)
-        self.assertEqual((arch, files), (str(self.folder() / "arch.md"), str(self.folder() / "files.html")))
-        a1, f1 = open(arch, "rb").read(), open(files, "rb").read()
+        self.assertEqual(arch, str(self.folder() / "arch.md"))
+        self.assertEqual(sorted(p.name for p in self.folder().iterdir()), ["arch.md"])  # S6.3: no files.html
+        with open(arch, "rb") as f:
+            a1 = f.read()
         md = a1.decode()
         self.assertTrue(md.startswith(first + "\nLegend: "))
         self.assertIn("```mermaid\nflowchart LR\n", md)
-        self.assertNotIn("| component", md)  # the file table is only for diff and pr/mr
-        self.assertIn(b'<div class="grid">', f1)
+        self.assertIn("\n| component | file | +/− |\n", md)  # S6.3: the file table is in arch.md
         self.assertEqual(self.r.git("status", "--porcelain"), "")
         self.run_cli("report", "HEAD~3...HEAD")
-        self.assertEqual((open(arch, "rb").read(), open(files, "rb").read()), (a1, f1))
+        with open(arch, "rb") as f:
+            self.assertEqual(f.read(), a1)
         exclude = (self.r.path / ".git" / "info" / "exclude").read_text()
         self.assertEqual(exclude.splitlines().count(".vchange/"), 1)
 
@@ -120,17 +122,10 @@ class Report(Base):
             cli.gitio.exclude(".vchange/")
         self.assertEqual(ex.read_text(), ".vchange/\n")
 
-    def test_open_flag(self):  # review #29: --open opens only files.html
-        for plat, tool in (("darwin", "open"), ("linux", "xdg-open")):
-            with mock.patch.object(cli, "Popen") as popen, mock.patch.object(sys, "platform", plat), \
-                    mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
-                code, out, _ = self.run_cli("report", "HEAD~3...HEAD", "--open")
-            self.assertEqual(code, 0)
-            files = out.splitlines()[2]
-            self.assertEqual([c[0][0] for c in popen.call_args_list], [[tool, files]])
-            self.assertEqual(popen.call_args.kwargs["stdin"], cli.DEVNULL)
-        with mock.patch.object(cli, "Popen", side_effect=OSError):
-            self.assertEqual(self.run_cli("report", "HEAD~1..HEAD", "--open")[0], 0)
+    def test_open_flag_is_gone(self):  # S6.3: no files.html to open in the browser
+        with mock.patch.object(cli, "Popen") as popen:
+            self.assertEqual(self.run_cli("report", "HEAD~3...HEAD", "--open")[0], 2)
+        popen.assert_not_called()
 
     def test_mo_flag(self):  # review #29: mo only with --mo, detached, stdin from DEVNULL
         with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
@@ -143,21 +138,25 @@ class Report(Base):
                          (cli.DEVNULL, cli.DEVNULL, cli.DEVNULL, True))
         with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value=None):
             code, out, err = self.run_cli("report", "HEAD~3...HEAD", "--mo")
-        self.assertEqual((code, len(out.splitlines())), (0, 3))
+        self.assertEqual((code, len(out.splitlines())), (0, 2))
         self.assertEqual(err, "vchange: mo is not on PATH; arch.md not opened\n")
         popen.assert_not_called()
         with mock.patch.object(cli, "Popen", side_effect=OSError), \
                 mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
-            self.assertEqual(self.run_cli("open", "HEAD~1..HEAD", "--mo")[0], 0)
+            self.assertEqual(self.run_cli("open", "HEAD~1..HEAD")[0], 0)
 
-    def test_open_is_report_open(self):
+    def test_open_is_report_mo(self):  # S6.3: open shows arch.md in mo, else prints the path
         with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
             code, out, _ = self.run_cli("open", "HEAD~3...HEAD")
-        popen.assert_called_once()
-        self.assertEqual(popen.call_args[0][0][1], out.splitlines()[2])
-        with mock.patch.object(cli, "Popen") as popen:
+        self.assertEqual([c[0][0] for c in popen.call_args_list], [["/bin/mo", out.splitlines()[1]]])
+        with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value=None):
+            code, out, err = self.run_cli("open", "HEAD~3...HEAD")
+        self.assertEqual((code, out.splitlines()[1]), (0, str(self.folder() / "arch.md")))
+        self.assertIn("mo is not on PATH", err)
+        popen.assert_not_called()
+        with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
             code, out, _ = self.run_cli("open", "HEAD~3...HEAD", "--no-open")
-        self.assertEqual((code, len(out.splitlines())), (0, 3))
+        self.assertEqual((code, len(out.splitlines())), (0, 2))
         popen.assert_not_called()
 
     def test_clean(self):  # review #30: --clean removes the old report folders, only with the flag
@@ -172,7 +171,7 @@ class Report(Base):
             self.assertEqual(len(list(root.iterdir())), 6)
             code, out, err = self.run_cli("report", "HEAD~3...HEAD", "--clean")
         self.assertEqual(code, 0, err)
-        self.assertEqual(len(out.splitlines()), 3)
+        self.assertEqual(len(out.splitlines()), 2)
         self.assertEqual(err, "vchange: removed 3 old report folders\n")
         self.assertEqual(sorted(p.name for p in root.iterdir()), sorted([self.folder().name, "ccccccc...ddddddd", "keep.txt", "notes"]))
         self.assertFalse(os.path.exists(old))

@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""vchange: a color-coded Mermaid diagram of a git change, plus a side-by-side file diff. No LLM.
+"""vchange: a color-coded Mermaid diagram of a git change, plus a file table. No LLM.
 
   vchange diff [RANGE]     print summary + component diagram + file table to stdout
-  vchange report [RANGE] [--open] [--mo]
+  vchange report [RANGE] [--mo] [--clean]
                            write .vchange/<base7>...<head7>/arch.md (summary, legend,
-                           component diagram) and files.html (side-by-side diff) in
-                           the repo root; --open opens files.html in the browser;
-                           --mo opens arch.md in mo (detached, no stdin)
-  vchange report [RANGE] --clean
-                           also remove the other report folders in .vchange/
-                           (only names <base7>...<head7>); without it, old
-                           folders stay
-  vchange open [RANGE] [--no-open] [--mo]
-                           same as report --open (--no-open: only write the files)
+                           component diagram, file table) in the repo root;
+                           --mo opens arch.md in mo (detached, no stdin);
+                           --clean also removes the other report folders in
+                           .vchange/ (only names <base7>...<head7>); without it,
+                           old folders stay
+  vchange open [RANGE] [--no-open]
+                           same as report --mo (--no-open: only write arch.md).
+                           If mo is not on PATH, use the path on line 2
   vchange history [RANGE] [--by ticket|commit] [--mo]
                            write .vchange/history.md: one section per change
                            (first-parent commits; consecutive commits with the
@@ -28,17 +27,17 @@
 
 RANGE is base...head: the change from the merge base of base and head to head.
 base..head is the same (new commits on base never show as removed).
-Default for diff, report and open: <first of origin/HEAD, origin/main, main,
-origin/master, master>...HEAD. An empty side of a range is HEAD.
+Default for diff, report, open and history: <first of origin/HEAD,
+origin/main, main, origin/master, master>...HEAD. An empty side of a range is HEAD.
 Default for pr/mr: the base and head commits of the PR/MR (fetched from origin
 if missing), shown as <base branch>...<head branch>.
 The diagram has one node per component: name · N files +A -D. The file table
-under it has max 50 rows. report adds .vchange/ to .git/info/exclude once.
+under it has max 50 rows. report and history add .vchange/ to
+.git/info/exclude once.
 pr/mr replace only the block between <!-- vchange:start --> and
 <!-- vchange:end --> (appended if missing). --dry-run prints the new body.
 Line 1 of stdout is always the 1-line summary. report and open print the
-arch.md path on line 2 and the files.html path on line 3. history prints
-the history.md path on line 2.
+arch.md path on line 2, history the history.md path.
 Exit codes: 0 ok, 1 git error, 2 bad usage.
 """
 import os
@@ -52,7 +51,6 @@ import change  # noqa: E402
 import gitio  # noqa: E402
 import hosts  # noqa: E402
 import to_history  # noqa: E402
-import to_html  # noqa: E402
 import to_mermaid  # noqa: E402
 
 
@@ -75,11 +73,6 @@ def start(cmd):
         Popen(cmd, stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL, start_new_session=True)
     except OSError:
         pass
-
-
-def open_browser(path):
-    """Open path with `open` (macOS) or `xdg-open`."""
-    start(["open" if sys.platform == "darwin" else "xdg-open", path])
 
 
 def open_mo(path):
@@ -105,20 +98,11 @@ def write(folder, fname, text):
 
 
 def write_report(spec):
-    """Write arch.md and files.html for spec; return (summary line, arch path, files path)."""
+    """Write arch.md (summary, legend, diagram, file table) for spec; return (summary line, path)."""
     ch = change.collect(spec)
-    arch = to_mermaid.markdown(ch)  # first: it sets the "reduced" note of the summary
-    page = to_html.render(ch, gitio.patch(ch["base"], ch["head"]))
+    arch = to_mermaid.markdown(ch, files=True)  # first: it sets the "reduced" note of the summary
     name = f"{gitio.sha(ch['base'])[:7]}...{gitio.sha(ch['head'])[:7]}"
-    folder = os.path.join(gitio.toplevel(), REPORT_DIR, name)
-    os.makedirs(folder, exist_ok=True)
-    gitio.exclude(REPORT_DIR + "/")
-    paths = []
-    for fname, text in (("arch.md", arch), ("files.html", page)):
-        paths.append(os.path.join(folder, fname))
-        with open(paths[-1], "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-    return change.summary(ch)[0], *paths
+    return change.summary(ch)[0], write(os.path.join(gitio.toplevel(), REPORT_DIR, name), "arch.md", arch)
 
 
 REPORT_NAME = re.compile(r"[0-9a-f]{7}\.\.\.[0-9a-f]{7}")
@@ -144,37 +128,32 @@ def clean(keep):
     return n
 
 
-def report(spec, show, mo=False, tidy=False):
-    first, arch, files = write_report(spec)
+def report(spec, mo=False, tidy=False):
+    first, arch = write_report(spec)
     if tidy:
         n = clean(os.path.dirname(arch))
         if n:
             print(f"vchange: removed {n} old report folder{'' if n == 1 else 's'}", file=sys.stderr)
-    if show:
-        open_browser(files)
     if mo:
         open_mo(arch)
     print(first)
     print(arch)
-    print(files)
     return 0
 
 
 def cmd_report(args):
-    show = take(args, "--open", value=False)
     mo = take(args, "--mo", value=False)
     tidy = take(args, "--clean", value=False)
     if len(args) > 1:
         return fail("report takes at most one RANGE", 2)
-    return report(args[0] if args else gitio.default_range(), show, mo, tidy)
+    return report(args[0] if args else gitio.default_range(), mo, tidy)
 
 
 def cmd_open(args):
     no_open = take(args, "--no-open", value=False)
-    mo = take(args, "--mo", value=False)
     if len(args) > 1:
         return fail("open takes at most one RANGE", 2)
-    return report(args[0] if args else gitio.default_range(), not no_open, mo)
+    return report(args[0] if args else gitio.default_range(), mo=not no_open)
 
 
 def cmd_history(args):

@@ -139,11 +139,6 @@ def fmt_lines(f):
     return f"+{f['added']} −{f['deleted']}"
 
 
-def file_name(f):
-    """'path', or 'old → new' for a rename."""
-    return f["path"] if f["old"] == f["path"] else f"{f['old']} \u2192 {f['path']}"
-
-
 def file_counts(f):
     """'+N −M', 'binary', or 'submodule old→new' (short shas)."""
     if f.get("submodule"):

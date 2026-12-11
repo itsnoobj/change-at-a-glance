@@ -1,6 +1,6 @@
 ---
 name: vchange
-description: Make a color-coded Mermaid diagram of a git change (one node per component with +N −M, import edges, ticket IDs) and a side-by-side file diff page with the `vchange` CLI (no LLM), and put the diagram in a GitHub PR or GitLab MR description. Use when the user asks to visualize, diagram, or summarize a diff, branch, commit range, PR, or MR, or asks to add a change diagram to a PR/MR.
+description: Make a color-coded Mermaid diagram of a git change (one node per component with +N −M, import edges, ticket IDs) with a file table, using the `vchange` CLI (no LLM). It also writes a history page with one diagram and file table per story, and puts the diagram in a GitHub PR or GitLab MR description. Use when the user asks to visualize, diagram, or summarize a diff, branch, commit range, PR, or MR, asks how the architecture changed story by story, or asks to add a change diagram to a PR/MR.
 ---
 
 # vchange
@@ -13,9 +13,10 @@ The diagram is made by a script from git. Do not read the diagram text. Line 1 o
 |---|---|---|
 | "diagram this branch" / "visualize the change" | `vchange diff \| head -1` | that line |
 | "diagram main...feature" | `vchange diff main...feature \| head -1` | that line |
-| "make a report" / "write the diagram and diff to files" | `vchange report` | line 1, and the paths on lines 2 and 3 (`arch.md`, `files.html`) |
-| "show it" / "open the diff" | `vchange open` (same as `vchange report --open`) | line 1, and the paths on lines 2 and 3 |
-| "open the diagram in mo" | `vchange report --mo` (opens `arch.md` in `mo`; only with this flag) | line 1, and the paths on lines 2 and 3 |
+| "make a report" / "write the diagram to a file" | `vchange report` | line 1, and the `arch.md` path on line 2 |
+| "show it" / "open the diagram" | `vchange open` (same as `vchange report --mo`; without `mo` on `PATH` it only writes the file) | line 1, and the path on line 2 |
+| "open the diagram in mo" | `vchange report --mo` (opens `arch.md` in `mo`; only with this flag) | line 1, and the path on line 2 |
+| "show the history" / "the architecture for each story" | `vchange history main...HEAD` (`--mo` opens it; `--by commit`: one section per commit) | line 1 (`vchange history …: N changes · …`), and the `history.md` path on line 2 |
 | "remove the old reports" | `vchange report --clean` (removes the other `.vchange/<base7>...<head7>/` folders) | line 1, and the stderr line `removed N old report folders` |
 | "add the diagram to PR 12" | `vchange pr 12` | the 1 line it prints (`PR #12 updated · vchange …`) |
 | "add the diagram to MR 7" (GitLab) | `vchange mr 7` | the 1 line it prints |
@@ -23,8 +24,9 @@ The diagram is made by a script from git. Do not read the diagram text. Line 1 o
 
 - Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master` as base.
 - `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
-- `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, component diagram) and `files.html` (side-by-side diff, self-contained) in the repo root. `.vchange/` goes in `.git/info/exclude`. Old report folders stay until `vchange report --clean`.
-- `vchange diff`, `pr` and `mr` put a file table under the diagram: biggest files first, max 50 rows.
+- `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, component diagram, file table) in the repo root. There is no line-level diff. `.vchange/` goes in `.git/info/exclude`. Old report folders stay until `vchange report --clean`.
+- `vchange history` writes `.vchange/history.md`: one section per change (consecutive first-parent commits with the same leading ticket ID; a commit with no ID is its own change). Each section compares the change with the change before it: diagram and file table.
+- The file table under each diagram: biggest files first, max 50 rows.
 - Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · Tickets: S1.2, T1.2.3`.
 - Exit 1 = git, gh, or glab error. Exit 2 = bad usage. The error is one line on stderr.
 
