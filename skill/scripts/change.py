@@ -114,7 +114,7 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
         subs = {k: cache.tree(r, "commit") for k, r in revs.items()}
         graphs = {k: cache.graph(r, comp) for k, r in revs.items()}
     else:
-        graphs = {k: {"nodes": set(), "edges": set()} for k in ("base", "head")}
+        graphs = {k: {"nodes": set(), "edges": {}, "files": set()} for k in ("base", "head")}
     comps, changed = {}, set()
     for f in files:
         f["component"] = comp(f["path"])

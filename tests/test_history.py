@@ -114,10 +114,11 @@ class TestRender(unittest.TestCase):
         self.assertIn(f"\nvchange {sha('HEAD~4')}...{sha('HEAD~2')}: 1 files +1 −0 · components 0 changed,"
                       " 1 added, 0 removed", page)
         last = page.split("## S1.2")[1]
-        self.assertIn(f"  {comp_id('api')} --> {comp_id('core')}\n  linkStyle 0 ", last)
+        self.assertIn(f'  {comp_id("api")} -->|"1"| {comp_id("core")}\n  linkStyle 0 ', last)
         self.assertIn("Tickets: S1.2\n", last)
         self.assertIn("| api | `api/app.py` | +1 −0 |", last)
-        self.assertEqual(page.count("```mermaid\n"), 3)
+        self.assertEqual(page.count("```mermaid\n"), 1)  # S7.1: no diagram without an import edge
+        self.assertIn("Not in diagram (no imports): docs +1 \u22120\n", page)
         self.assertEqual(to_history.render("HEAD~4...HEAD", cwd=r.path)[1], page)  # deterministic
         self.assertEqual(len(to_history.render("HEAD~4...HEAD", "commit", r.path)[1].split("\n## ")), 5)
 
@@ -148,7 +149,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual(path, str(r.path / ".vchange" / "history.md"))
         with open(path, "rb") as f:
             page = f.read()
-        self.assertIn(f"{comp_id('api')} --> {comp_id('core')}".encode(), page)  # also from a subfolder
+        self.assertIn(f'{comp_id("api")} -->|"1"| {comp_id("core")}'.encode(), page)  # also from a subfolder
         self.assertEqual(r.git("status", "--porcelain"), "")
         with chdir(r.path), mock.patch.object(cli, "Popen") as popen, \
                 mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):

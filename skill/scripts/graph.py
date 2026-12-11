@@ -189,29 +189,32 @@ def build(tree, read, comp=component):
     """Component graph at one revision.
 
     tree: {path: blob sha}; read(path, sha) -> raw imports (cached by the caller);
-    comp: path -> component. Returns {"nodes": set, "edges": set of (a, b)}.
+    comp: path -> component. Returns {"nodes": set, "edges": {(a, b): n},
+    "files": set of (file, imported file)}. n: the file imports that make the edge.
     """
     files = set(tree)
     nodes = {comp(p) for p in files}
-    edges = set()
+    edges, links = {}, set()
     for p in sorted(files):
         if not supported(p):
             continue
         a = comp(p)
-        for t in resolve(p, read(p, tree[p]), files):
+        for t in sorted(resolve(p, read(p, tree[p]), files)):
+            links.add((p, t))
             b = comp(t)
             if a != b:
-                edges.add((a, b))
-    return {"nodes": nodes, "edges": edges}
+                edges[a, b] = edges.get((a, b), 0) + 1
+    return {"nodes": nodes, "edges": edges, "files": links}
 
 
 def diff(base, head, changed):
     """Diff two graphs. changed: components that hold changed files.
 
-    Returns {"nodes": {component: status}, "edges": {(a, b): status}} with only
-    what the diagram shows. Status: added, removed, changed, unchanged.
-    An untouched component is shown only if it has an edge to a touched one
-    or an edge that changed.
+    Returns {"nodes": {component: status}, "edges": {(a, b): status},
+    "counts": {(a, b): (n at base, n at head)}} with only what the diagram
+    shows. Status: added, removed, changed, unchanged. An edge is changed if
+    its count of file imports changed. An untouched component is shown only
+    if it has an edge to a touched one or an edge that changed.
     """
     status = {}
     for c in base["nodes"] | head["nodes"] | set(changed):
@@ -222,11 +225,12 @@ def diff(base, head, changed):
         else:
             status[c] = "changed" if c in changed else "unchanged"
     touched = {c for c, s in status.items() if s != "unchanged"}
-    edges = {}
-    for e in base["edges"] | head["edges"]:
-        s = ("added" if e not in base["edges"] else
-             "removed" if e not in head["edges"] else "unchanged")
+    edges, counts = {}, {}
+    for e in set(base["edges"]) | set(head["edges"]):
+        nb, nh = base["edges"].get(e, 0), head["edges"].get(e, 0)
+        s = ("added" if not nb else "removed" if not nh else
+             "changed" if nb != nh else "unchanged")
         if s != "unchanged" or touched & set(e):
-            edges[e] = s
+            edges[e], counts[e] = s, (nb, nh)
     shown = touched | {c for e in edges for c in e}
-    return {"nodes": {c: status[c] for c in shown}, "edges": edges}
+    return {"nodes": {c: status[c] for c in shown}, "edges": edges, "counts": counts}

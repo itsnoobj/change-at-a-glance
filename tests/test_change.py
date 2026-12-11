@@ -88,7 +88,7 @@ class Model(unittest.TestCase):
         self.assertEqual((f["added"], f["deleted"]), (0, 0))
         self.assertEqual(ch["diff"]["nodes"], {"vendor": "changed"})
         self.assertIn(f"| vendor | `vendor/sub` | submodule {old[:7]}→{new[:7]} |", to_mermaid.table(ch))
-        self.assertIn(f'["vendor · 1 file +0 \u22120"]', to_mermaid.render(ch))
+        self.assertIn("Not in diagram (no imports): vendor +0 \u22120", to_mermaid.markdown(ch))
         ch = change.collect("HEAD~2..HEAD~1", cwd=str(r.path))
         self.assertEqual((ch["files"][0]["status"], ch["files"][0]["submodule"]), ("added", (None, old)))
         self.assertIn(f"| `vendor/sub` | submodule {old[:7]} |", to_mermaid.table(ch))
@@ -103,7 +103,7 @@ class Model(unittest.TestCase):
             ch = change.collect("HEAD~1..HEAD", cwd=str(r.path))
         build.assert_not_called()
         blobs.assert_not_called()
-        self.assertEqual((ch["files"], ch["diff"]), ([], {"nodes": {}, "edges": {}}))
+        self.assertEqual((ch["files"], ch["diff"]), ([], {"nodes": {}, "edges": {}, "counts": {}}))
 
 
 if __name__ == "__main__":

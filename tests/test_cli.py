@@ -25,8 +25,8 @@ class Diff(Base):
     def test_dod_s1_1(self):
         code, out, err = self.run_cli("diff", "HEAD~3..HEAD")
         self.assertEqual(code, 0, err)
-        self.assertIn("```mermaid\nflowchart LR\n", out)
-        self.assertIn(f'{C("api")}["api · 1 file +3 \u22120"]', out)
+        self.assertNotIn("```mermaid", out)  # S7.1: no import edge, so no diagram
+        self.assertIn("Not in diagram (no imports): api +3 \u22120 · lib +1 \u22120\n", out)
         self.assertNotIn("subgraph", out)
         self.assertIn("| api | `api/x.py` | +3 \u22120 |", out)  # S5: file table under the diagram
         self.assertIn("| lib | `lib/b.bin` | binary |", out)
@@ -80,7 +80,7 @@ class Diff(Base):
         p = subprocess.run([sys.executable, str(SCRIPTS / "vchange"), "diff", "HEAD~1..HEAD"],
                            cwd=self.r.path, capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("flowchart LR", p.stdout)
+        self.assertIn("Not in diagram (no imports): api +1 \u22120", p.stdout)
 
 
 class Report(Base):
@@ -101,7 +101,7 @@ class Report(Base):
             a1 = f.read()
         md = a1.decode()
         self.assertTrue(md.startswith(first + "\nLegend: "))
-        self.assertIn("```mermaid\nflowchart LR\n", md)
+        self.assertIn("\nNot in diagram (no imports): api +3 \u22120", md)
         self.assertIn("\n| component | file | +/− |\n", md)  # S6.3: the file table is in arch.md
         self.assertEqual(self.r.git("status", "--porcelain"), "")
         self.run_cli("report", "HEAD~3...HEAD")
@@ -199,7 +199,8 @@ class Edges(unittest.TestCase):
         with chdir(r.path):
             code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
         self.assertEqual(code, 0, err)
-        self.assertIn(f"{C('a')} --> {C('b')}", out)
+        self.assertIn("```mermaid\nflowchart TD\n", out)
+        self.assertIn(f'{C("a")} -->|"1"| {C("b")}', out)
         self.assertIn(f'{C("b")}["b"]', out)
 
 
@@ -214,8 +215,8 @@ class Edges(unittest.TestCase):
         self.assertEqual(code, 0, err)
         lines = out.splitlines()
         edges = [l.strip() for l in lines if "-->" in l or "-.->" in l]
-        self.assertEqual(edges, [f"{C('api')} --> {C('core')}", f"{C('old')} -.-> {C('core')}",
-                                 f"{C('web')} --> {C('api')}"])
+        self.assertEqual(edges, [f'{C("api")} -->|"1"| {C("core")}', f'{C("old")} -.->|"1"| {C("core")}',
+                                 f'{C("web")} -->|"1"| {C("api")}'])
         self.assertIn("  linkStyle 1 stroke:#dc2626,stroke-width:2px", lines)
         self.assertIn("  linkStyle 2 stroke:#059669,stroke-width:2px", lines)
         self.assertIn(f"class {C('web')} added", out)
@@ -234,7 +235,8 @@ class Edges(unittest.TestCase):
             code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
         self.assertEqual(code, 0, err)
         self.assertIn(f'{C("api")}["api · 1 file +1 \u22120"]', out)
-        self.assertIn(f"{C('api')} --> {C('db')}", out)
+        self.assertIn(f'{C("api")} -->|"1→2"| {C("db")}', out)  # S7.1: count changed
+        self.assertIn("  linkStyle 0 stroke:#d97706,stroke-width:2px", out)
         self.assertNotIn('"src"', out)
         (r.path / "arch.map").write_text("no colon here\n")
         with chdir(r.path):

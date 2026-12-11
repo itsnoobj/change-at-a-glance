@@ -129,7 +129,7 @@ class Fake(unittest.TestCase):
         self.assertIn("Tickets: S2.1, T2.1.1", out)
         s = self.get_state()
         self.assertTrue(s["body"].startswith("My PR text.\r\n\r\nMore text.\n\n" + hosts.START))
-        self.assertIn(f"{C('api')} --> {C('core')}", s["body"])
+        self.assertIn(f'{C("api")} -->|"1"| {C("core")}', s["body"])
         code, out, _ = self.run_cli("7")
         self.assertIn("#7 unchanged", out)
         s = self.get_state()

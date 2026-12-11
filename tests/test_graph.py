@@ -49,12 +49,12 @@ class Python(unittest.TestCase):
     def test_absolute_and_from(self):
         g = build({"a/m.py": "import b.x\nfrom c.y import f\nimport os\n",
                    "b/__init__.py": "", "b/x.py": "", "c/y.py": "def f(): pass\n"})
-        self.assertEqual(g["edges"], {("a", "b"), ("a", "c")})
+        self.assertEqual(set(g["edges"]), {("a", "b"), ("a", "c")})
         self.assertEqual(g["nodes"], {"a", "b", "c"})
 
     def test_submodule_name_and_prefix(self):
         g = build({"a/m.py": "from b import x\nimport c.d.e\n", "b/x.py": "", "c/d.py": ""})
-        self.assertEqual(g["edges"], {("a", "b"), ("a", "c")})
+        self.assertEqual(set(g["edges"]), {("a", "b"), ("a", "c")})
 
     def test_relative(self):
         files = {"p/sub/m.py": "from . import s\nfrom .. import t\nfrom ..q import r\nfrom . import nothing\n",
@@ -67,19 +67,19 @@ class Python(unittest.TestCase):
     def test_src_layout_and_script_dir(self):
         g = build({"tools/run.py": "import pkg.core\nimport helper\n", "src/pkg/core.py": "",
                    "tools/helper.py": ""})
-        self.assertEqual(g["edges"], {("tools", "src")})
+        self.assertEqual(set(g["edges"]), {("tools", "src")})
 
     def test_no_suffix_guessing(self):  # review #7: false edges are worse than missing edges
         g = build({"api/client.py": "import requests\n", "billing/run.py": "import config\n",
                    "tests/fixtures/requests.py": "X=1\n", "api/config.py": "DB=1\n",
                    "tests/t.py": "import to_html\nfrom pkg import mod\n",
                    "skill/scripts/to_html.py": "", "x/pkg/mod.py": ""})
-        self.assertEqual(g["edges"], set())
+        self.assertEqual(set(g["edges"]), set())
 
     def test_python_script_without_extension(self):
         g = build({"bin/tool": "#!/usr/bin/env python3\nimport lib.x\n", "lib/x.py": "",
                    "bin/notes": "import lib.x\n", "Makefile": "all:\n"})
-        self.assertEqual(g["edges"], {("bin", "lib")})
+        self.assertEqual(set(g["edges"]), {("bin", "lib")})
         self.assertFalse(graph.supported("README.md"))
 
     def test_syntax_error_ignored(self):
@@ -107,7 +107,7 @@ const outside = require('../../../etc')
     def test_resolve(self):
         g = build({"web/app.ts": self.SRC, "web/a.tsx": "", "lib/b.ts": "", "lib/c.js": "",
                    "lib/d/index.js": "", "lib/e.mjs": "", "style/x.css": "", "README.md": ""})
-        self.assertEqual(g["edges"], {("web", "lib")})
+        self.assertEqual(set(g["edges"]), {("web", "lib")})
         self.assertIn("(root)", g["nodes"])
 
     def test_comments_ignored(self):  # review #8
@@ -121,12 +121,12 @@ const outside = require('../../../etc')
 
     def test_no_self_edges(self):
         g = build({"a/x.js": "import y from './y'", "a/y.js": ""})
-        self.assertEqual(g["edges"], set())
+        self.assertEqual(set(g["edges"]), set())
 
 
 class Diff(unittest.TestCase):
     def g(self, nodes, edges):
-        return {"nodes": set(nodes), "edges": set(edges)}
+        return {"nodes": set(nodes), "edges": {e: 1 for e in edges}}
 
     def test_statuses_and_hidden(self):
         base = self.g("abcxy", [("a", "b"), ("x", "y"), ("c", "x")])
@@ -142,6 +142,22 @@ class Diff(unittest.TestCase):
         d = graph.diff(g, g, {"a"})
         self.assertEqual(d["nodes"], {"a": "changed", "b": "unchanged"})
         self.assertEqual(d["edges"], {("a", "b"): "unchanged"})
+
+    def test_counts(self):  # S7.1: a changed count of file imports is a changed edge
+        base = {"nodes": {"a", "b"}, "edges": {("a", "b"): 2}}
+        head = {"nodes": {"a", "b"}, "edges": {("a", "b"): 3}}
+        d = graph.diff(base, head, {"a"})
+        self.assertEqual(d["edges"], {("a", "b"): "changed"})
+        self.assertEqual(d["counts"], {("a", "b"): (2, 3)})
+
+
+class Counts(unittest.TestCase):
+    def test_file_imports_per_edge(self):
+        g = build({"a/m.py": "import b.x\nimport b.y\nimport a.n\n", "a/n.py": "import b.x\n",
+                   "b/x.py": "", "b/y.py": ""})
+        self.assertEqual(g["edges"], {("a", "b"): 3})
+        self.assertEqual(g["files"], {("a/m.py", "b/x.py"), ("a/m.py", "b/y.py"),
+                                      ("a/m.py", "a/n.py"), ("a/n.py", "b/x.py")})
 
 
 if __name__ == "__main__":

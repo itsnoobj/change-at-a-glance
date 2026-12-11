@@ -22,6 +22,7 @@ class Render(unittest.TestCase):
     def test_label_escapes(self):
         self.assertEqual(tm.label('a"b#c<d>[x]{y}(z)'), '"a#quot;b#35;c#lt;d#gt;[x]{y}(z)"')
         self.assertEqual(tm.label("`x`.py & a\nb"), '"#96;x#96;.py #38; a#10;b"')  # review #4
+        self.assertEqual(tm.label("a|b"), '"a#124;b"')  # safe in an edge label
 
     def test_ids(self):
         for name in ("api", "(root)", "a-b", "a_b", "pay", "pay_more"):
@@ -31,7 +32,7 @@ class Render(unittest.TestCase):
     def test_component_nodes_only(self):  # S5.1: no file nodes, no subgraphs
         files = [f(f"a/{i:02}.py", a=2, d=1, comp="a") for i in range(11)]
         files += [f("a/new.py", old="a/old.py", comp="a"), f("b/x.bin", a=None, d=None, status="added")]
-        out = tm.render(model(files, nodes={"a": "changed", "b": "added"}))
+        out = tm.render(model(files, nodes={"a": "changed", "b": "added"}, edges={("a", "b"): "added"}))
         self.assertNotIn("subgraph", out)
         self.assertNotIn(".py", out)
         self.assertIn(f'  {tm.comp_id("a")}["a · 12 files +23 −11"]', out)
@@ -40,7 +41,9 @@ class Render(unittest.TestCase):
 
     def test_empty(self):
         out = tm.markdown(model([]))
-        self.assertIn('empty["no changes"]', out)
+        self.assertIn("No import edges between these components.", out)
+        self.assertNotIn("```mermaid", out)
+        self.assertIn('empty["no import edges"]', tm.render(model([])))
         self.assertIn("0 files +0 −0", out)
 
     def test_colors_and_edges(self):
@@ -48,6 +51,7 @@ class Render(unittest.TestCase):
         nodes = {"a": "added", "b": "removed", "c": "unchanged", "d": "changed"}
         edges = {("a", "c"): "added", ("b", "c"): "removed", ("d", "c"): "unchanged"}
         out = tm.render(model(files, nodes, edges))
+        self.assertTrue(out.startswith("flowchart TD\n"))  # S7.1: layers top to bottom
         self.assertIn("classDef added fill:#d1fae5,stroke:#059669", out)
         a, b, c, d = map(tm.comp_id, "abcd")
         self.assertIn(f"  {a} --> {c}\n  {b} -.-> {c}\n  {d} --> {c}\n", out)
@@ -58,6 +62,22 @@ class Render(unittest.TestCase):
         self.assertIn(f"class {a} added", out)
         self.assertIn(f"class {b} removed", out)
         self.assertIn(f"class {c} unchanged", out)
+
+    def test_counts_and_isolated(self):  # S7.1
+        files = [f("a/x.py", a=2, d=1), f("d/y.py"), f("e/z.md", a=3, d=2), f("t/q.py", a=0, d=4)]
+        nodes = {"a": "changed", "c": "unchanged", "d": "changed", "e": "changed", "t": "changed"}
+        m = model(files, nodes, {("a", "c"): "added", ("d", "c"): "changed", ("c", "a"): "unchanged",
+                                 ("a", "d"): "removed"})
+        m["diff"]["counts"] = {("a", "c"): (0, 3), ("d", "c"): (2, 3), ("c", "a"): (1, 1), ("a", "d"): (2, 0)}
+        out = tm.render(m)
+        a, c, d, e = map(tm.comp_id, "acde")
+        self.assertIn(f'  {a} -->|"3"| {c}\n  {a} -.->|"2"| {d}\n  {c} -->|"1"| {a}\n'
+                      f'  {d} -->|"2→3"| {c}\n', out)
+        self.assertIn("  linkStyle 3 stroke:#d97706,stroke-width:2px", out)
+        self.assertNotIn(e, out)
+        self.assertEqual(len(tm.EDGE_RE.findall(out)), 4)
+        md = tm.markdown(m)
+        self.assertIn("```\n\nNot in diagram (no imports): e +3 −2 · t +0 −4\n", md)
 
 
 class Table(unittest.TestCase):
@@ -97,7 +117,8 @@ class Table(unittest.TestCase):
 
     def test_markdown_with_table(self):
         out = tm.markdown(model([f("a/x.py")]), files=True)
-        self.assertTrue(out.endswith("```\n\n| component | file | +/− |\n|---|---|---|\n| a | `a/x.py` | +1 −0 |\n"))
+        self.assertTrue(out.endswith("Not in diagram (no imports): a +1 −0\n\n"
+                                     "| component | file | +/− |\n|---|---|---|\n| a | `a/x.py` | +1 −0 |\n"))
         self.assertNotIn("| component", tm.markdown(model([f("a/x.py")])))
 
 
@@ -160,7 +181,10 @@ class MermaidRenders(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, svg = os.path.join(d, "x.mmd"), os.path.join(d, "x.svg")
             with open(src, "w", encoding="utf-8") as fh:
-                fh.write(tm.render(model(files)))
+                m = model(files, edges={(a, b): s for a, b, s in zip(
+                    NASTY, NASTY[1:], ["added", "removed", "changed", "unchanged"] * 5)})
+                m["diff"]["counts"] = {e: (1, 2) for e in m["diff"]["edges"]}
+                fh.write(tm.render(m))
             p = subprocess.run(["mmdc", "-q", "-i", src, "-o", svg], capture_output=True, text=True,
                                env={**os.environ, "PUPPETEER_EXECUTABLE_PATH": chrome()})
             self.assertEqual(p.returncode, 0, p.stderr[-500:])

@@ -35,9 +35,9 @@ def section(c, prev, ch):
     out = [f"## {to_mermaid.md_cell(c['title'])}", "",
            f"compared to: {to_mermaid.md_cell(prev)} ({c['from'][:7]}) → {c['to'][:7]}"
            f" · {n} commit{'' if n == 1 else 's'}", "",
-           change.summary(ch)[0], "", "```mermaid", text + "```"]
+           change.summary(ch)[0], "", to_mermaid.components_md(ch, text)]
     rows = to_mermaid.table(ch)
-    return "\n".join(out) + "\n" + ("\n" + rows if rows else "")
+    return "\n".join(out) + ("\n" + rows if rows else "")
 
 
 def render(spec, by="ticket", cwd=None):
