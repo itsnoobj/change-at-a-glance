@@ -12,7 +12,8 @@
 
 RANGE is base...head: the change from the merge base of base and head to head.
 base..head is the same (new commits on base never show as removed).
-Default for diff and open: origin/main...HEAD, else main...HEAD.
+Default for diff and open: <first of origin/HEAD, origin/main, main,
+origin/master, master>...HEAD. An empty side of a range is HEAD.
 Default for pr/mr: the base and head commits of the PR/MR (fetched from origin
 if missing), shown as <base branch>...<head branch>.
 pr/mr replace only the block between <!-- vchange:start --> and

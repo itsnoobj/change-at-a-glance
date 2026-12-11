@@ -18,7 +18,7 @@ The diagram is made by a script from git. Do not read the diagram text. Line 1 o
 | "add the diagram to MR 7" (GitLab) | `vchange mr 7` | the 1 line it prints |
 | "what would it put in the PR?" | `vchange pr 12 --dry-run \| head -1` | that line (`PR #12 dry run · vchange …`); the new body follows it |
 
-- Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/main...HEAD`, else `main...HEAD`.
+- Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master` as base.
 - `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
 - Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · Tickets: S1.2, T1.2.3`.
 - Exit 1 = git, gh, or glab error. Exit 2 = bad usage. The error is one line on stderr.

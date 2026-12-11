@@ -10,7 +10,12 @@ class Parse(unittest.TestCase):
         self.assertEqual(gitio.parse_range("a..b"), ("a", "b", False))
         self.assertEqual(gitio.parse_range("origin/main...HEAD"), ("origin/main", "HEAD", True))
         self.assertEqual(gitio.parse_range("HEAD~3..HEAD"), ("HEAD~3", "HEAD", False))
-        for bad in ("", "main", "a....b", "..b", "a.."):
+        # review #18: an empty side is HEAD, like git
+        self.assertEqual(gitio.parse_range("HEAD.."), ("HEAD", "HEAD", False))
+        self.assertEqual(gitio.parse_range("main.."), ("main", "HEAD", False))
+        self.assertEqual(gitio.parse_range("..b"), ("HEAD", "b", False))
+        self.assertEqual(gitio.parse_range("main..."), ("main", "HEAD", True))
+        for bad in ("", "main", "a....b", "a.b"):
             with self.assertRaises(ValueError, msg=bad):
                 gitio.parse_range(bad)
 
@@ -61,6 +66,19 @@ class WithRepo(unittest.TestCase):
         self.r.git("update-ref", "refs/remotes/origin/main", "main")
         self.assertEqual(gitio.default_range(self.cwd), "origin/main...HEAD")
         self.assertEqual(gitio.toplevel(self.cwd), self.cwd)
+
+    def test_default_range_master_and_origin_head(self):  # review #18
+        r = new_repo(self, branch="master")
+        r.commit("1", {"a": "a\n"})
+        cwd = str(r.path)
+        self.assertEqual(gitio.default_range(cwd), "master...HEAD")
+        r.git("update-ref", "refs/remotes/origin/trunk", "master")
+        r.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        self.assertEqual(gitio.default_range(cwd), "origin/HEAD...HEAD")
+        r2 = new_repo(self, branch="dev")
+        r2.commit("1", {"a": "a\n"})
+        with self.assertRaisesRegex(gitio.GitError, "no default base"):
+            gitio.default_range(str(r2.path))
 
     def test_tree_and_blobs(self):
         tree = gitio.ls_tree("feat", self.cwd)

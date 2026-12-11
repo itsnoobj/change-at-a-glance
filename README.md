@@ -39,7 +39,7 @@ vchange --help
 
 | You want | Run |
 |---|---|
-| The diagram of your branch, as Markdown | `vchange diff` (default `origin/main...HEAD`, else `main...HEAD`) |
+| The diagram of your branch, as Markdown | `vchange diff` (default `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master`) |
 | The diagram of a range | `vchange diff main...feature` |
 | The diagram in the browser | `vchange open` |
 | The diagram in a GitHub PR body | `vchange pr 12` |

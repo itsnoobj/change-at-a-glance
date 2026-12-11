@@ -39,17 +39,26 @@ def exists(rev, cwd=None):
         return False
 
 
+DEFAULT_BASES = ("origin/HEAD", "origin/main", "main", "origin/master", "master")
+
+
 def default_range(cwd=None):
-    """origin/main...HEAD if origin/main exists, else main...HEAD."""
-    return "origin/main...HEAD" if exists("origin/main", cwd) else "main...HEAD"
+    """<base>...HEAD for the first base in DEFAULT_BASES that exists."""
+    for b in DEFAULT_BASES:
+        if exists(b, cwd):
+            return f"{b}...HEAD"
+    raise GitError(f"no default base ({', '.join(DEFAULT_BASES)} not found); give a RANGE")
 
 
 def parse_range(spec):
-    """'a..b' or 'a...b' -> (base, head, three_dot). Raise ValueError if not a range."""
-    m = re.fullmatch(r"(.+?)(\.\.\.?)(.+)", spec or "")
+    """'a..b' or 'a...b' -> (base, head, three_dot). An empty side is HEAD, like git.
+
+    Raise ValueError if spec is not a range.
+    """
+    m = re.fullmatch(r"(.*?)(\.\.\.?)(.*)", spec or "")
     if not m or m.group(1).endswith(".") or m.group(3).startswith("."):
-        raise ValueError(f"not a range: {spec!r} (use base..head or base...head)")
-    return m.group(1), m.group(3), m.group(2) == "..."
+        raise ValueError(f"not a range: {spec!r} (use base...head)")
+    return m.group(1) or "HEAD", m.group(3) or "HEAD", m.group(2) == "..."
 
 
 def base_commit(base, head, three_dot=True, cwd=None):
