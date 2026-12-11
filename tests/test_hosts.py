@@ -45,7 +45,29 @@ class Splice(unittest.TestCase):
         blk = hosts.block("old")
         got = hosts.splice(f"a\n{blk}\nb\n{blk}\nc", "new")
         self.assertEqual(got.count(hosts.START), 1)
-        self.assertIn("a\n" + hosts.block("new") + "\nb\n\nc", got)
+        self.assertEqual("a\n" + hosts.block("new") + "\nb\nc", got)
+
+    def test_orphan_start_keeps_user_text(self):  # review #1
+        S = hosts.START
+        b = "Intro\n" + S + "\nold\n\n## Testing\nI ran the e2e suite.\n"
+        b2 = hosts.splice(hosts.splice(b, "N1"), "N2")
+        self.assertIn("## Testing\nI ran the e2e suite.\n", b2)
+        self.assertTrue(b2.startswith(b))
+        self.assertTrue(b2.endswith(hosts.block("N2") + "\n"))
+        self.assertEqual(hosts.splice(b2, "N2"), b2)
+
+    def test_markers_in_code_fence_or_inline_ignored(self):  # review #6
+        S, E = hosts.START, hosts.END
+        for body in ("How to use:\n```\n" + S + "\n(here)\n" + E + "\n```\n",
+                     "How to use:\n~~~~md\n" + S + "\n(here)\n" + E + "\n~~~~\n",
+                     "Inline " + S + " x " + E + " text\n"):
+            got = hosts.splice(body, "NEW")
+            self.assertTrue(got.startswith(body), body)
+            self.assertTrue(got.endswith(hosts.block("NEW") + "\n"))
+
+    def test_crlf_kept(self):
+        body = "a\r\n" + hosts.START + "\r\nold\r\n" + hosts.END + "\r\nb\r\n"
+        self.assertEqual(hosts.splice(body, "new"), "a\r\n" + hosts.block("new") + "\r\nb\r\n")
 
     def test_run_errors(self):
         with self.assertRaises(hosts.HostError):

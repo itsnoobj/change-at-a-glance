@@ -4,7 +4,7 @@ import re
 import subprocess
 
 START, END = "<!-- vchange:start -->", "<!-- vchange:end -->"
-BLOCK_RE = re.compile(re.escape(START) + r".*?" + re.escape(END), re.S)
+FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})")
 
 
 class HostError(Exception):
@@ -15,24 +15,48 @@ def block(md):
     return f"{START}\n{md.rstrip()}\n{END}"
 
 
-def splice(body, md):
-    """Body with the vchange block set to md. Only the block changes.
+def blocks(lines):
+    """(i, j) line spans of our blocks: START and END each alone on a line,
+    outside fenced code, with no other START between them."""
+    out, fence, start = [], None, None
+    for i, line in enumerate(lines):
+        text = line.rstrip("\r\n")
+        m = FENCE_RE.match(text)
+        if fence:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \
+                    and not text[m.end():].strip():
+                fence = None
+            continue
+        if m:
+            fence = m.group(1)
+        elif text.strip() == START:
+            start = i
+        elif text.strip() == END and start is not None:
+            out.append((start, i))
+            start = None
+    return out
 
-    Replaces the first block and drops any later copies; appends a block if
-    there is none.
+
+def splice(body, md):
+    """Body with the vchange block set to md. Never changes text outside our blocks.
+
+    Replaces the first block and drops later copies. If there is no well-formed
+    block (see blocks()), appends a new one and leaves the rest as it is.
     """
     body = body or ""
     new = block(md)
-    if not BLOCK_RE.search(body):
+    lines = body.splitlines(keepends=True)
+    spans = blocks(lines)
+    if not spans:
         return (body.rstrip() + "\n\n" if body.strip() else "") + new + "\n"
-    first = [True]
-
-    def sub(_m):
-        if first[0]:
-            first[0] = False
-            return new
-        return ""
-    return BLOCK_RE.sub(sub, body)
+    out, prev = [], 0
+    for k, (i, j) in enumerate(spans):
+        out += lines[prev:i]
+        if k == 0:
+            end = lines[j][len(lines[j].rstrip("\r\n")):]
+            out.append(new + end)
+        prev = j + 1
+    return "".join(out + lines[prev:])
 
 
 def run(cmd, stdin=None):
