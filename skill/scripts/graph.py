@@ -100,12 +100,18 @@ def parse_model(text):
             a, b = a.strip(), b.strip()
             if not arrow or not ID_RE.fullmatch(a) or not ID_RE.fullmatch(b):
                 raise ValueError(f"arch.map line {n}: expected 'edge A -> B | label'")
+            if a == b:
+                raise ValueError(f"arch.map line {n}: an edge from '{a}' to itself")
+            if (a, b) in m["edges"]:
+                raise ValueError(f"arch.map line {n}: edge {a} -> {b} is there twice")
             m["edges"][a, b] = fields[1] if len(fields) > 1 else ""
             ends.append((n, a, b))
             continue
         if not ID_RE.fullmatch(head):
             raise ValueError(f"arch.map line {n}: '{head}' is not an ID (no spaces)")
         if kind == "system":
+            if m["system"]:
+                raise ValueError(f"arch.map line {n}: a second 'system' line (one only)")
             m["system"] = {"id": head, "name": fields[1]}
             continue
         if any(head in m[k] for k in ("people", "externals", "components")):

@@ -105,7 +105,11 @@ class Model(unittest.TestCase):  # S9.1: the C4 model lines in arch.map
                     "edge a b | x\n",  # no ->
                     "component a | A | T | a/** | d\nedge a -> nope | x\n",  # unknown end
                     "person a | A\nperson a | B\n",  # same id twice
-                    "component a b | A | T | x | d\n"):  # an id has no space
+                    "component a b | A | T | x | d\n",  # an id has no space
+                    "system a | A\nsystem b | B\n",  # S9.5: the 2nd one won with no error
+                    "component a | A | T | a/** | d\nedge a -> a | x\n",  # an edge to itself is never drawn
+                    "component a | A | T | a/** | d\ncomponent b | B | T | b/** | d\n"
+                    "edge a -> b | x\nedge a -> b | y\n"):  # the 2nd label won with no error
             with self.assertRaises(ValueError, msg=bad):
                 graph.parse_model(bad)
 
