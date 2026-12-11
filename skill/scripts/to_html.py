@@ -36,7 +36,8 @@ mermaid.initialize({{ startOnLoad: true, securityLevel: "strict" }});
 
 def render(ch):
     """The full HTML page for a change model."""
+    diagram = to_mermaid.fit(ch)
     lines = change.summary(ch)
     return PAGE.format(title=html.escape(f"vchange {ch['range']}"),
                        summary=html.escape(lines[0]), legend=html.escape(lines[1]),
-                       diagram=html.escape(to_mermaid.render(ch), quote=False), js=MERMAID_JS)
+                       diagram=html.escape(diagram, quote=False), js=MERMAID_JS)

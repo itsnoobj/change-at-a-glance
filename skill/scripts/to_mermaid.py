@@ -1,9 +1,14 @@
 """Render the change model as a Mermaid flowchart (deterministic)."""
 import hashlib
+import re
 
 import change
 
 MAX_FILES = 8
+SMALL_CAP = 3
+BUDGET = 50_000  # chars of Mermaid: Mermaid's default maxTextSize; GitHub bodies max 65,536
+MAX_EDGES = 499  # Mermaid's default maxEdges is 500 and it refuses 500
+EDGE_RE = re.compile(r"^  c_\w+ -(?:-|\.-)> c_\w+$", re.M)
 STYLE = {"added": "fill:#d1fae5,stroke:#059669",
          "removed": "fill:#fee2e2,stroke:#dc2626",
          "changed": "fill:#fef3c7,stroke:#d97706",
@@ -62,11 +67,19 @@ def same_status(files):
     return st.pop() if len(st) == 1 else "changed"
 
 
-def render(ch):
-    """Mermaid text (no fence) for a change model."""
+def render(ch, cap=MAX_FILES, collapse=False, hide_grey=False, keep=None):
+    """Mermaid text (no fence) for a change model.
+
+    cap: files shown per component; collapse: one node per component instead
+    of its files; hide_grey: drop unchanged neighbors; keep: only these components.
+    """
     out = ["flowchart LR"]
     out += [f"  classDef {k} {v}" for k, v in STYLE.items()]
-    comps, nodes = ch["components"], ch["diff"]["nodes"]
+    comps, nodes = ch["components"], dict(ch["diff"]["nodes"])
+    if hide_grey:
+        nodes = {c: s for c, s in nodes.items() if s != "unchanged"}
+    if keep is not None:
+        nodes = {c: s for c, s in nodes.items() if c in keep}
     classes = {k: [] for k in STYLE}
     if not nodes:
         out.append(f"  empty[{label('no changes')}]")
@@ -77,27 +90,66 @@ def render(ch):
         if not files:
             out.append(f"  {cid}[{label(name)}]")
             continue
+        if collapse:
+            out.append(f"  {cid}[{label(f'{name} · {len(files)} files' + nbsp_lines(files))}]")
+            continue
         out.append(f"  subgraph {cid}[{label(name)}]")
         out.append("    direction LR")
-        for f in files[:MAX_FILES]:
+        for f in files[:cap]:
             out.append(f"    {file_id(f['path'])}[{label(file_label(f))}]")
             classes[f["status"]].append(file_id(f["path"]))
-        if len(files) > MAX_FILES:
-            rest = files[MAX_FILES:]
+        if len(files) > cap:
+            rest = files[cap:]
             out.append(f"    {more_id(name)}[{label(f'… +{len(rest)} more files' + nbsp_lines(rest))}]")
             classes[same_status(rest)].append(more_id(name))
         out.append("  end")
-    styles = []
-    for i, (a, b) in enumerate(sorted(ch["diff"]["edges"])):
+    styles = {k: [] for k in EDGE}
+    edges = [e for e in sorted(ch["diff"]["edges"]) if e[0] in nodes and e[1] in nodes]
+    for i, (a, b) in enumerate(edges):
         s = ch["diff"]["edges"][(a, b)]
         out.append(f"  {comp_id(a)} {'-.->' if s == 'removed' else '-->'} {comp_id(b)}")
         if s in EDGE:
-            styles.append(f"  linkStyle {i} {EDGE[s]}")
-    out += styles
+            styles[s].append(str(i))
+    out += [f"  linkStyle {','.join(ix)} {EDGE[k]}" for k, ix in styles.items() if ix]
     out += [f"  class {','.join(ids)} {k}" for k, ids in classes.items() if ids]
     return "\n".join(out) + "\n"
 
 
-def markdown(ch):
+def fits(text, budget):
+    return len(text) <= budget and len(EDGE_RE.findall(text)) <= MAX_EDGES
+
+
+def fit(ch, budget=BUDGET):
+    """Mermaid text of at most budget chars and MAX_EDGES edges.
+
+    Reduce detail in steps until it fits.
+    Sets ch["reduced"] to a note for the summary line ("" if nothing was reduced).
+    """
+    steps = [({}, None),
+             ({"cap": SMALL_CAP}, f"max {SMALL_CAP} files per component"),
+             ({"collapse": True}, "files collapsed to one node per component"),
+             ({"collapse": True, "hide_grey": True}, "unchanged neighbors hidden")]
+    notes = []
+    for kw, note in steps:
+        if note:
+            notes.append(note)
+        text = render(ch, **kw)
+        if fits(text, budget):
+            break
+    else:  # last resort: the components with the most changed lines
+        nodes = ch["diff"]["nodes"]
+        names = sorted((c for c, s in nodes.items() if s != "unchanged"),
+                       key=lambda c: (-sum(size(f) for f in ch["components"].get(c, [])), c))
+        k = len(names)
+        while k > 0 and not fits(text, budget):
+            k = k * 3 // 4
+            text = render(ch, **kw, keep=set(names[:k]))
+        notes.append(f"only the {k} biggest of {len(names)} components")
+    ch["reduced"] = f"reduced to fit {budget:,} chars, {MAX_EDGES} edges: " + ", ".join(notes) if notes else ""
+    return text
+
+
+def markdown(ch, budget=BUDGET):
     """Summary lines, then the diagram in a ```mermaid fence."""
-    return "\n".join(change.summary(ch)) + "\n\n```mermaid\n" + render(ch) + "```\n"
+    text = fit(ch, budget)
+    return "\n".join(change.summary(ch)) + "\n\n```mermaid\n" + text + "```\n"

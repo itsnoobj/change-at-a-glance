@@ -72,6 +72,8 @@ def summary(ch):
              f" · components {count(d['nodes'], 'changed')} changed,"
              f" {count(d['nodes'], 'added')} added, {count(d['nodes'], 'removed')} removed"
              f" · edges +{count(d['edges'], 'added')} \u2212{count(d['edges'], 'removed')}")
+    if ch.get("reduced"):
+        first += " · " + ch["reduced"]
     if ch.get("tickets"):
         first += " · Tickets: " + ", ".join(ch["tickets"])
     return [first, LEGEND]

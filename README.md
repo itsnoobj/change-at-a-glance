@@ -118,8 +118,9 @@ There is no LLM in this path.
 
 - All components with a changed file, and all added or removed components, are shown.
 - An untouched component is shown (grey) only if it has an import edge to a shown component, or an edge that changed.
-- A component shows at most 8 files, then `… +K more files`.
-- Node IDs are stable: `c_<name>` for components, `f_<sha1 of path>` for files.
+- A component shows at most 8 files (most changed lines first), then `… +K more files +A −D`.
+- Size budget: at most 50,000 chars of Mermaid and 499 edges (Mermaid's defaults). If the diagram is larger, vchange shows max 3 files per component, then one node per component (`N files +A −D`), then hides grey neighbors, then keeps only the biggest components. Line 1 says what was reduced.
+- Node IDs are stable and never clash: `c_`, `f_`, `m_` plus a sha1 prefix of the component name or file path.
 
 </details>
 

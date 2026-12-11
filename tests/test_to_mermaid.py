@@ -84,6 +84,58 @@ class Render(unittest.TestCase):
         self.assertIn(f"class {c} unchanged", out)
 
 
+def big_model(fan=9):
+    """Like the repo of review #2: 50 components x 10 files, 50 * (fan - 1) import edges."""
+    names = [f"service_{c:02}_component" for c in range(50)]
+    files = [f(f"{n}/src/handlers/internal/module_{i}.py", a=3, comp=n, status="added")
+             for n in names for i in range(10)]
+    m = model(files, nodes={n: "added" for n in names})
+    m["diff"]["edges"] = {(a, names[(k * 7 + j) % 50]): "added"
+                          for k, a in enumerate(names) for j in range(1, fan)}
+    for g in range(10):  # grey neighbors
+        m["diff"]["nodes"][f"lib_{g}"] = "unchanged"
+        m["diff"]["edges"][(names[g], f"lib_{g}")] = "unchanged"
+    return m
+
+
+class Budget(unittest.TestCase):  # review #2
+    def test_big_change_fits(self):
+        m = big_model()
+        self.assertGreater(len(tm.render(m)), tm.BUDGET)
+        out = tm.markdown(m)
+        self.assertLessEqual(len(out.split("```mermaid\n")[1]), tm.BUDGET)
+        self.assertIn("· reduced to fit 50,000 chars, 499 edges: ", out.splitlines()[0])
+        self.assertLessEqual(len(tm.EDGE_RE.findall(out)), 499)
+        self.assertEqual(out.count("linkStyle"), 1)  # one line per edge status
+
+    def test_steps_in_order(self):
+        m = big_model()
+        sizes = {k: len(tm.render(m, **kw)) for k, kw in
+                 (("cap", {"cap": tm.SMALL_CAP}), ("collapse", {"collapse": True}),
+                  ("grey", {"collapse": True, "hide_grey": True}))}
+        self.assertEqual(tm.fit(m, budget=10**6), tm.render(m))
+        self.assertEqual(m["reduced"], "")
+        tm.fit(m, budget=sizes["cap"])
+        self.assertEqual(m["reduced"], f"reduced to fit {sizes['cap']:,} chars, 499 edges: max 3 files per component")
+        text = tm.fit(m, budget=sizes["collapse"])
+        self.assertTrue(m["reduced"].endswith("max 3 files per component, files collapsed to one node per component"))
+        self.assertIn('"service_00_component · 10 files\u00a0+30\u00a0\u22120"', text)
+        self.assertNotIn("module_", text)
+        text = tm.fit(m, budget=sizes["grey"])
+        self.assertTrue(m["reduced"].endswith(", unchanged neighbors hidden"))
+        self.assertNotIn('"lib_0"', text)
+        text = tm.fit(m, budget=2000)
+        self.assertLessEqual(len(text), 2000)
+        self.assertRegex(m["reduced"], r", only the \d+ biggest of 50 components$")
+
+    def test_edge_limit(self):  # Mermaid refuses 500 edges
+        m = big_model(fan=23)
+        text = tm.fit(m)
+        self.assertLessEqual(len(text), tm.BUDGET)
+        self.assertLessEqual(len(tm.EDGE_RE.findall(text)), tm.MAX_EDGES)
+        self.assertIn("biggest of 50 components", m["reduced"])
+
+
 NASTY = ["`x`.py", 'q"t.py', "#35;.py", "a&b;c.py", "<b>.py", "x|y.py", "%%c.py", "a:::b.py",
          "a-->b.py", "a]b).py", "{c}.py", "end", "a\\b.py", "é ✓.py", "*x*.py", "nl\nx.py",
          "'q'.py", "&amp;.py"]
