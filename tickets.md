@@ -96,3 +96,14 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: history.md for this repo renders all blocks with mmdc; PR body stays under the size budget
   - [x] 📘 🟢 **S7.4 Devil's advocate pass on E7** — independent review; fix what is real — blocked by: S7.3
     > dod: findings appended to docs/review.md, each fixed or answered
+
+- [ ] 🏔️ 🟡 **E8 Publish as change-at-a-glance** — public GitHub repo, skill easy to call, same shape as tickets-at-a-glance
+  > scope: repo prep, install, push, CI green · not: new features
+  > invariant: no private paths or secrets in the repo · CLI stays `vchange`
+  > dod: https://github.com/itsnoobj/change-at-a-glance is public, CI green, `/vchange` works in Claude Code after `install.sh`
+  - [x] 📘 🟢 **S8.1 Repo prep** — MIT LICENSE, README with copy-prompt install, CONTRIBUTING, no private paths, stray files removed
+    > dod: `grep -r "/[U]sers/" .` finds nothing outside .git; README top shows one command + picture
+  - [ ] 📘 ⚪ **S8.2 Skill is easy to call** — skill `vchange` with clear triggers; `install.sh` for Claude Code, Codex, Kiro
+    > dod: after `./install.sh`, `vchange --help` works and the skill shows in Claude Code
+  - [ ] 📘 ⚪ **S8.3 Push and CI** — create the public repo, push main over HTTPS, CI green, topics + description set — blocked by: S8.1
+    > dod: GitHub Actions run on main is green

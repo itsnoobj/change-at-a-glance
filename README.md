@@ -1,36 +1,32 @@
-# visualize-change (`vchange`)
+# change-at-a-glance
 
-**One command. Two color-coded diagrams of your change in the PR description: the components, and the changed files connected by their imports. A table of the changed files comes after them. One more command shows the same for each story of a branch.**
+[![CI](https://github.com/itsnoobj/change-at-a-glance/actions/workflows/test.yml/badge.svg)](https://github.com/itsnoobj/change-at-a-glance/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![No LLM to render](https://img.shields.io/badge/render-no%20LLM-brightgreen.svg)](#how-the-diagram-is-made)
 
-Read only the layer you need:
+**Is the change built the right way? A color-coded architecture and file-flow diagram of every change, from git, no LLM.**
+
+This README uses progressive disclosure. Read only the layer you need:
 **[10 seconds](#layer-1--10-seconds)** → **[1 minute](#layer-2--1-minute)** → **[5 minutes](#layer-3--5-minutes)** → **[details](#layer-4--details)**.
 
 ---
 
 ## Layer 1 · 10 seconds
 
+`vchange` reads a branch, a range or a PR from git. It draws the components that changed and the imports between them. It puts the diagram in the PR description.
+
 ```bash
-vchange pr 12                        # put the diagram in GitHub PR #12
-vchange report main...HEAD --mo      # write arch.md, open it in mo
-vchange history main...HEAD --mo     # one section per story: diagram + files
+vchange pr 12      # the diagram of PR #12, in its description
 ```
 
-![The architecture diagram of a change in this repo: E2 (S2.1 to S2.3)](docs/change-diagram.png)
+![The architecture diagram of a change in this repo: E2 (S2.1 to S2.3)](docs/img/change-diagram.png)
 
-*This repo's own change for stories S2.1 to S2.3: `.vchange/35a8427...21825ef/arch.md` from `vchange report 35a8427...21825ef`.*
+- **See the shape, not the lines.** Green = added, red = removed, yellow = changed, grey = unchanged neighbor. You see a new dependency before you read code.
+- **In the PR, with no image host.** `vchange pr 12` writes Mermaid into the PR body. GitHub and GitLab show it as a picture.
+- **Built for coding agents.** A script draws the diagram. An agent reads one summary line (about 100 tokens).
 
-- Green = added. Red = removed (dashed arrow = removed import). Yellow = changed. Grey = unchanged neighbor.
-- Each box is a component, with `name · N files +A −D`. The diagram goes from top to bottom.
-- Arrows are imports between components. The label is the count of file imports in the arrow (`1→2`: the count changed).
-- A component with no import arrow is not a box. One line under the diagram names it.
-
-![The file flow of the same change: the changed files and the files they import](docs/file-flow.png)
-
-*The file flow of the same change: each changed file, the files that it imports or that import it (grey), one group per component. The label of an arrow is the imported names.*
-
-![One section of the history page of this repo: story S2.1](docs/history-section.png)
-
-*One section of `.vchange/history.md` from `vchange history f2da993...HEAD` on this repo: story S2.1, compared to the story before it (S1.5). The order is: summary, components, file flow, files. There is no line-level diff.*
+The pair: [tickets-at-a-glance](https://github.com/itsnoobj/tickets-at-a-glance) asks "are we building the right thing?". change-at-a-glance asks "is it built the right way?".
 
 ---
 
@@ -38,22 +34,76 @@ vchange history main...HEAD --mo     # one section per story: diagram + files
 
 ### Install
 
+<details>
+<summary><b>Copy this prompt into your coding agent</b> (Claude Code, Codex, Kiro)</summary>
+
+```text
+Install change-at-a-glance for me:
+1. Run: git clone https://github.com/itsnoobj/change-at-a-glance ~/.change-at-a-glance
+2. Run: ~/.change-at-a-glance/install.sh
+3. Run: vchange --help   (it must print the command list)
+4. install.sh registers the skill for Claude Code, Codex and Kiro. If it did not
+   register one for you, add this line to your own rules file:
+   "For change diagrams, follow ~/.change-at-a-glance/skill/SKILL.md."
+5. Run: vchange diff | head -1   in the current git repo.
+Tell me the result of each step.
+```
+
+</details>
+
+<details>
+<summary><b>Or install by hand</b> (3 commands)</summary>
+
 ```bash
-git clone <this repo> ~/.visualize-change
-~/.visualize-change/install.sh      # links vchange into ~/.local/bin and the skill into ~/.claude/skills
+git clone https://github.com/itsnoobj/change-at-a-glance ~/.change-at-a-glance
+~/.change-at-a-glance/install.sh
 vchange --help
 ```
 
-`~/.visualize-change/install.sh --uninstall` removes only the links that it made.
+</details>
 
-### Use
+### Quickstart
+
+```bash
+vchange diff                # the diagrams of your branch against the default branch
+vchange history --mo        # one section per story of the branch, opened in mo
+vchange pr 12               # put the diagrams in GitHub PR #12
+```
+
+### Ask your agent
+
+| You say | The agent does |
+|---|---|
+| `/vchange` (on a branch) | Runs `vchange diff` against the default base and `vchange report`. Replies with the summary line. |
+| `/vchange 12` | Runs `vchange pr 12`. The PR description gets the diagrams. |
+| "What did this branch change?" | Runs `vchange diff`. Replies with line 1. |
+| "Show the history of changes." | Runs `vchange history --mo`. |
+| "Update the PR description with a diagram." | Runs `vchange pr N`. |
+
+Or skip the LLM: type `! vchange diff` in Claude Code, or run it in any terminal.
+
+### You run this → you see this
+
+![The file flow of the same change: the changed files and the files they import](docs/img/file-flow.png)
+
+*The file flow of the same change: each changed file, the files that it imports or that import it (grey), one group per component. The label of an arrow is the imported names.*
+
+- Each box in the component diagram is a component, with `name · N files +A −D`. The diagram goes from top to bottom.
+- Arrows are imports between components. The label is the count of file imports in the arrow (`1→2`: the count changed). A dashed red arrow is a removed import.
+- A component with no import arrow is not a box. One line under the diagram names it.
+
+![One section of the history page of this repo: story S2.1](docs/img/history-section.png)
+
+*One section of `.vchange/history.md` from `vchange history f2da993...HEAD` on this repo: story S2.1, compared to the story before it (S1.5). The order is: summary, components, file flow, files. There is no line-level diff.*
+
+### All commands
 
 | You want | Run |
 |---|---|
 | The diagram of your branch, as Markdown | `vchange diff` (default `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master`) |
 | The diagram of a range | `vchange diff main...feature` |
 | The diagram and the file table, as a file | `vchange report` (writes `arch.md`) |
-| `arch.md` in the `mo` Markdown viewer | `vchange report --mo` (`mo` must be on `PATH`) |
+| `arch.md` in the [`mo`](https://github.com/k1LoW/mo) Markdown viewer | `vchange report --mo` (`mo` must be on `PATH`) |
 | A new report, and no old report folders | `vchange report --clean` |
 | The report in `mo` | `vchange open` (same as `vchange report --mo`; if `mo` is not on `PATH`, it prints the path) |
 | The diagram and files for each story of a branch | `vchange history main...HEAD` (add `--mo` to open it, `--by commit` for one section per commit) |
@@ -196,6 +246,20 @@ There is no LLM in this path.
 </details>
 
 <details>
+<summary><b>Install details and uninstall</b></summary>
+
+`install.sh` does this:
+
+- Links the CLI to `~/.local/bin/vchange`. It warns if that folder is not on `PATH`.
+- Links `skill/` to `~/.claude/skills/vchange` (Claude Code) and `~/.codex/skills/vchange` (Codex), if those folders exist. In Claude Code, the skill is the `/vchange` command.
+- Writes a pointer file `~/.kiro/steering/vchange.md` (Kiro), if `~/.kiro` exists.
+- Never overwrites a file or a link that it did not make. It prints a warning instead.
+
+To remove all of it, run `./install.sh --uninstall`. `git pull` in `~/.change-at-a-glance` updates the CLI and the skill.
+
+</details>
+
+<details>
 <summary><b>Development</b></summary>
 
 ```bash
@@ -204,8 +268,13 @@ coverage run -m unittest discover -s tests && coverage report   # fail_under = 9
 ```
 
 - Python 3.10+ standard library only. CI runs Python 3.10 and 3.13.
-- Layout: `skill/SKILL.md` (agent skill), `skill/scripts/vchange` (CLI), `gitio.py` (all git calls), `graph.py` (components, imports with names, graph diffs), `change.py` (the change model), `history.py` (commits grouped into changes), `to_mermaid.py` (the two diagrams and the file table), `to_history.py` (history page), `hosts.py` (PR/MR bodies).
 - One test file per module in `tests/`. The tests make throwaway git repos and put a fake `gh` and `glab` on `PATH`.
-- The plan is in [`tickets.md`](tickets.md).
+- This repo plans itself with [tickets-at-a-glance](https://github.com/itsnoobj/tickets-at-a-glance): [`tickets.md`](tickets.md).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the repo map and how to extend it.
 
 </details>
+
+## License
+
+[MIT](LICENSE) © itsnoobj

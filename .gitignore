@@ -1,5 +1,9 @@
+*.view.html
+*.view.js
+*.view.md
+.vchange/
 __pycache__/
 *.pyc
+.DS_Store
 .coverage
 htmlcov/
-vchange.view.html
