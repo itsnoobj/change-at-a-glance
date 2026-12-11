@@ -26,11 +26,11 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     - [x] ▫️ 🟢 T1.2.1 list files and read content at a rev (`git ls-tree`, `git cat-file --batch`)
     - [x] ▫️ 🟢 T1.2.2 Python import resolver (ast, relative imports)
     - [x] ▫️ 🟢 T1.2.3 JS/TS import resolver (regex, relative paths, index files)
-  - [ ] 📘 🟡 **S1.3 Graph diff with colors** — added green, removed red, changed yellow, unchanged grey — blocked by: S1.2
+  - [x] 📘 🟢 **S1.3 Graph diff with colors** — added green, removed red, changed yellow, unchanged grey — blocked by: S1.2
     > dod: adding a component and a new import edge shows a green node and a green edge; deleting one shows red
-    - [ ] ▫️ ⚪ T1.3.1 diff two graphs (nodes + edges)
-    - [ ] ▫️ ⚪ T1.3.2 classDef + linkStyle colors, legend
-  - [ ] 📘 ⚪ **S1.4 Component mapping in `arch.map`** — `component: glob, glob` lines override the top-folder default
+    - [x] ▫️ 🟢 T1.3.1 diff two graphs (nodes + edges)
+    - [x] ▫️ 🟢 T1.3.2 classDef + linkStyle colors, legend
+  - [ ] 📘 🟡 **S1.4 Component mapping in `arch.map`** — `component: glob, glob` lines override the top-folder default
     > dod: a test with `arch.map` groups `src/api/**` as `api` in the diagram
   - [ ] 📘 ⚪ **S1.5 Ticket IDs on the diagram** — read `S1.2` / `T1.2.3` from branch name and commit messages
     > dod: commit message "T1.1.1 add reader" shows `T1.1.1` in the summary line

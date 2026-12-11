@@ -138,6 +138,7 @@ class BlobReader:
 
     def close(self):
         self.p.stdin.close()
+        self.p.stdout.close()
         self.p.wait()
 
     def __enter__(self):

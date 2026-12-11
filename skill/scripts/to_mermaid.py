@@ -5,6 +5,12 @@ import re
 import change
 
 MAX_FILES = 8
+STYLE = {"added": "fill:#d1fae5,stroke:#059669",
+         "removed": "fill:#fee2e2,stroke:#dc2626",
+         "changed": "fill:#fef3c7,stroke:#d97706",
+         "unchanged": "fill:#f3f4f6,stroke:#9ca3af,color:#6b7280"}
+EDGE = {"added": "stroke:#059669,stroke-width:2px",
+        "removed": "stroke:#dc2626,stroke-width:2px"}
 
 
 def label(text):
@@ -35,25 +41,35 @@ def file_label(f):
 def render(ch):
     """Mermaid text (no fence) for a change model."""
     out = ["flowchart LR"]
-    comps = ch["components"]
-    if not comps:
+    out += [f"  classDef {k} {v}" for k, v in STYLE.items()]
+    comps, nodes = ch["components"], ch["diff"]["nodes"]
+    classes = {k: [] for k in STYLE}
+    if not nodes:
         out.append(f"  empty[{label('no changes')}]")
-    for name in sorted(comps):
+    for name in sorted(nodes):
         cid = comp_id(name)
+        classes[nodes[name]].append(cid)
+        files = sorted(comps.get(name, []), key=lambda f: f["path"])
+        if not files:
+            out.append(f"  {cid}[{label(name)}]")
+            continue
         out.append(f"  subgraph {cid}[{label(name)}]")
-        files = sorted(comps[name], key=lambda f: f["path"])
         for f in files[:MAX_FILES]:
             out.append(f"    {file_id(f['path'])}[{label(file_label(f))}]")
+            classes[f["status"]].append(file_id(f["path"]))
         if len(files) > MAX_FILES:
             k = len(files) - MAX_FILES
             out.append(f"    {cid}_more[{label(f'… +{k} more files')}]")
+            classes["changed"].append(f"{cid}_more")
         out.append("  end")
-    touched = set(comps)
-    edges = sorted(e for e in ch.get("head", {}).get("edges", ()) if touched & set(e))
-    for name in sorted({c for e in edges for c in e} - touched):
-        out.append(f"  {comp_id(name)}[{label(name)}]")
-    for a, b in edges:
-        out.append(f"  {comp_id(a)} --> {comp_id(b)}")
+    styles = []
+    for i, (a, b) in enumerate(sorted(ch["diff"]["edges"])):
+        s = ch["diff"]["edges"][(a, b)]
+        out.append(f"  {comp_id(a)} {'-.->' if s == 'removed' else '-->'} {comp_id(b)}")
+        if s in EDGE:
+            styles.append(f"  linkStyle {i} {EDGE[s]}")
+    out += styles
+    out += [f"  class {','.join(ids)} {k}" for k, ids in classes.items() if ids]
     return "\n".join(out) + "\n"
 
 

@@ -129,3 +129,30 @@ def build(tree, read, comp=component):
             if a != b:
                 edges.add((a, b))
     return {"nodes": nodes, "edges": edges}
+
+
+def diff(base, head, changed):
+    """Diff two graphs. changed: components that hold changed files.
+
+    Returns {"nodes": {component: status}, "edges": {(a, b): status}} with only
+    what the diagram shows. Status: added, removed, changed, unchanged.
+    An untouched component is shown only if it has an edge to a touched one
+    or an edge that changed.
+    """
+    status = {}
+    for c in base["nodes"] | head["nodes"] | set(changed):
+        if c not in base["nodes"] and c in head["nodes"]:
+            status[c] = "added"
+        elif c in base["nodes"] and c not in head["nodes"]:
+            status[c] = "removed"
+        else:
+            status[c] = "changed" if c in changed else "unchanged"
+    touched = {c for c, s in status.items() if s != "unchanged"}
+    edges = {}
+    for e in base["edges"] | head["edges"]:
+        s = ("added" if e not in base["edges"] else
+             "removed" if e not in head["edges"] else "unchanged")
+        if s != "unchanged" or touched & set(e):
+            edges[e] = s
+    shown = touched | {c for e in edges for c in e}
+    return {"nodes": {c: status[c] for c in shown}, "edges": edges}

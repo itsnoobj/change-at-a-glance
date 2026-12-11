@@ -17,12 +17,15 @@ def collect(spec, cwd=None):
                 cache[sha] = graph.raw_imports(path, blobs.read(sha) or b"")
             return cache[sha]
         graphs = {k: graph.build(t, read, comp) for k, t in trees.items()}
-    comps = {}
+    comps, changed = {}, set()
     for f in files:
         f["component"] = comp(f["path"])
+        f["status"] = ("added" if f["old"] not in trees["base"] else
+                       "removed" if f["path"] not in trees["head"] else "changed")
         comps.setdefault(f["component"], []).append(f)
+        changed |= {f["component"], comp(f["old"])}
     return {"range": spec, "files": files, "components": comps,
-            "base": graphs["base"], "head": graphs["head"]}
+            "diff": graph.diff(graphs["base"], graphs["head"], changed)}
 
 
 def fmt_lines(f):
@@ -37,5 +40,14 @@ def summary(ch):
     files = ch["files"]
     add = sum(f["added"] or 0 for f in files)
     dele = sum(f["deleted"] or 0 for f in files)
-    return [f"vchange {ch['range']}: {len(files)} files +{add} −{dele} "
-            f"in {len(ch['components'])} components"]
+    d = ch["diff"]
+    count = lambda xs, s: sum(1 for v in xs.values() if v == s)
+    first = (f"vchange {ch['range']}: {len(files)} files +{add} \u2212{dele}"
+             f" · components {count(d['nodes'], 'changed')} changed,"
+             f" {count(d['nodes'], 'added')} added, {count(d['nodes'], 'removed')} removed"
+             f" · edges +{count(d['edges'], 'added')} \u2212{count(d['edges'], 'removed')}")
+    return [first, LEGEND]
+
+
+LEGEND = ("Legend: green = added · red = removed · yellow = changed · grey = unchanged"
+          " · dashed arrow = removed import")

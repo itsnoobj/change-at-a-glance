@@ -73,5 +73,25 @@ const outside = require('../../../etc')
         self.assertEqual(g["edges"], set())
 
 
+class Diff(unittest.TestCase):
+    def g(self, nodes, edges):
+        return {"nodes": set(nodes), "edges": set(edges)}
+
+    def test_statuses_and_hidden(self):
+        base = self.g("abcxy", [("a", "b"), ("x", "y"), ("c", "x")])
+        head = self.g("abdxy", [("a", "d"), ("x", "y"), ("c", "x")][:2] + [("b", "y")])
+        d = graph.diff(base, head, {"a", "d"})
+        self.assertEqual(d["nodes"], {"a": "changed", "b": "unchanged", "c": "removed",
+                                      "d": "added", "y": "unchanged", "x": "unchanged"})
+        self.assertEqual(d["edges"], {("a", "b"): "removed", ("a", "d"): "added",
+                                      ("b", "y"): "added", ("c", "x"): "removed"})
+
+    def test_untouched_neighbors_only(self):
+        g = self.g("abcd", [("a", "b"), ("c", "d")])
+        d = graph.diff(g, g, {"a"})
+        self.assertEqual(d["nodes"], {"a": "changed", "b": "unchanged"})
+        self.assertEqual(d["edges"], {("a", "b"): "unchanged"})
+
+
 if __name__ == "__main__":
     unittest.main()

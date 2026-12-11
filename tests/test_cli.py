@@ -75,5 +75,26 @@ class Edges(unittest.TestCase):
         self.assertIn('c_b["b"]', out)
 
 
+    def test_dod_s1_3(self):
+        r = new_repo(self)
+        r.commit("init", {"core/db.py": "X = 1\n", "api/app.py": "import core.db\n",
+                          "old/legacy.py": "import core.db\n"})
+        r.commit("change", {"web/ui.py": "import api.app\n", "api/app.py": "import core.db\nY = 2\n"},
+                 delete=["old/legacy.py"])
+        with chdir(r.path):
+            code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
+        self.assertEqual(code, 0, err)
+        lines = out.splitlines()
+        edges = [l.strip() for l in lines if "-->" in l or "-.->" in l]
+        self.assertEqual(edges, ["c_api --> c_core", "c_old -.-> c_core", "c_web --> c_api"])
+        self.assertIn("  linkStyle 1 stroke:#dc2626,stroke-width:2px", lines)
+        self.assertIn("  linkStyle 2 stroke:#059669,stroke-width:2px", lines)
+        self.assertIn("class c_web,", out)
+        self.assertRegex(out, r"class c_old,f_[0-9a-f]+ removed")
+        self.assertIn("class c_core unchanged", out)
+        self.assertIn("components 1 changed, 1 added, 1 removed · edges +1 \u22121", lines[0])
+        self.assertTrue(lines[1].startswith("Legend: green = added"))
+
+
 if __name__ == "__main__":
     unittest.main()
