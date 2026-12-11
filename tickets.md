@@ -107,3 +107,18 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: after `./install.sh`, `vchange --help` works and the skill shows in Claude Code
   - [x] 📘 🟢 **S8.3 Push and CI** — create the public repo, push main over HTTPS, CI green, topics + description set — blocked by: S8.1
     > dod: GitHub Actions run on main is green
+
+- [ ] 🏔️ ⚪ **E9 C4-style architecture diagram** — boxes with role + type + responsibility, verbs on arrows, externals; change colors on top
+  > scope: model in `arch.map` (written once by an agent), deterministic render, PR body without file table · not: LLM calls inside vchange
+  > invariant: render = 0 LLM tokens · no model → today's import diagram · stdlib only · deterministic · readable in dark mode
+  > dod: on this repo, the S2.1 section looks like the approved mockup (dev → CLI → … → GitHub/GitLab, green "NEW: publishes diagram"); PR #1 body has no file table
+  - [ ] 📘 ⚪ **S9.1 Model format in arch.map** — `person`/`external`/`component`/`edge`/`system` lines; old `name: globs` lines still work
+    > dod: parser test for every line type; this repo's arch.map has the model
+  - [ ] 📘 ⚪ **S9.2 C4-style render with change overlay** — component box = name, [type], description, +N −M; edge labels from the model; NEW/removed marks
+    > dod: S2.1 diagram renders with mmdc in light and dark; matches the mockup
+  - [ ] 📘 ⚪ **S9.3 Drift warnings + `vchange model --context`** — summary says `model: N unmapped files · M edges without a label`; `--context` prints a compact dump (≤ 2k tokens) for an agent to write or update the model
+    > dod: a new folder in a test repo gives the warning; `--context` output on this repo is under 8,000 chars
+  - [ ] 📘 ⚪ **S9.4 PR body: summary + C4 diagram + file flow in details, no file table** — skill tells the agent when to update the model
+    > dod: `vchange pr 1` updates PR #1; the body has no `| component | file |` table
+  - [ ] 📘 ⚪ **S9.5 Devil's advocate pass on E9** — independent review; fix what is real — blocked by: S9.4
+    > dod: findings in local notes; each fixed or answered
