@@ -13,7 +13,8 @@
 RANGE is base...head: the change from the merge base of base and head to head.
 base..head is the same (new commits on base never show as removed).
 Default for diff and open: origin/main...HEAD, else main...HEAD.
-Default for pr/mr: <base branch>...<head branch> of the PR/MR (local or origin/).
+Default for pr/mr: the base and head commits of the PR/MR (fetched from origin
+if missing), shown as <base branch>...<head branch>.
 pr/mr replace only the block between <!-- vchange:start --> and
 <!-- vchange:end --> (appended if missing). --dry-run prints the new body.
 Exit codes: 0 ok, 1 git error, 2 bad usage.
@@ -82,9 +83,18 @@ def take(args, flag, value=True):
     return v
 
 
-def pick(*revs):
-    """The first rev that exists locally, else None."""
-    return next((r for r in revs if gitio.exists(r)), None)
+def ensure(sha, *refs):
+    """Make sure commit sha is local: if not, git fetch it from origin (by sha, then refs)."""
+    for ref in (None, sha, *refs):
+        if ref:
+            try:
+                gitio.git(["fetch", "-q", "origin", ref])
+            except gitio.GitError:
+                continue
+        if gitio.exists(sha):
+            return
+    raise gitio.GitError(f"commit {sha[:12]} not found locally and not fetched from origin;"
+                         " run git fetch or use --range")
 
 
 def update_body(host, args):
@@ -94,14 +104,16 @@ def update_body(host, args):
     if len(args) != 1 or not args[0].isdigit():
         raise ValueError(f"usage: vchange {host.kind.lower()} N [--range RANGE] [--dry-run]")
     n = args[0]
-    body, base, head = host.view(n)
-    if not spec:
-        b = pick(f"origin/{base}", base)
-        h = "HEAD" if gitio.branch_name("HEAD") == head else pick(head, f"origin/{head}")
-        if not (b and h):
-            raise gitio.GitError(f"{base} or {head} not found locally; run git fetch or use --range")
-        spec = f"{b}...{h}"
-    ch = change.collect(spec, branch=head)
+    pr = host.view(n)
+    body, base, head, label = pr["body"], pr["base"], pr["head"], None
+    if not spec:  # the PR's own commits, never a local branch of the same name
+        ensure(pr["head_sha"], host.head_ref(n))
+        ensure(pr["base_sha"], base)
+        if pr["base_sha"] == pr["head_sha"]:
+            raise gitio.GitError(f"{host.kind} #{n}: head and base are the same commit; nothing to show")
+        spec = f"{pr['base_sha']}...{pr['head_sha']}"
+        label = f"{base}...{head if head != base else pr['head_sha'][:7]}"
+    ch = change.collect(spec, branch=head, label=label)
     new = hosts.splice(body, to_mermaid.markdown(ch))
     if dry:
         sys.stdout.write(new)

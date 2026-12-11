@@ -24,10 +24,11 @@ def load_archmap(cwd=None):
         return graph.parse_archmap(f.read())
 
 
-def collect(spec, cwd=None, branch=None):
+def collect(spec, cwd=None, branch=None, label=None):
     """Build the change model for a range spec like 'main...HEAD'.
 
     branch: the head branch name, if known (else it is read from git).
+    label: the range text to show (default: spec).
     """
     base, head, three = gitio.parse_range(spec)
     base_rev = gitio.base_commit(base, head, three, cwd)
@@ -50,7 +51,7 @@ def collect(spec, cwd=None, branch=None):
         changed |= {f["component"], comp(f["old"])}
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd))
-    return {"range": spec, "files": files, "components": comps, "tickets": tickets,
+    return {"range": label or spec, "files": files, "components": comps, "tickets": tickets,
             "diff": graph.diff(graphs["base"], graphs["head"], changed)}
 
 

@@ -77,13 +77,29 @@ def _json(text, tool):
         raise HostError(f"{tool} returned no JSON") from None
 
 
+def _need(d, keys, tool):
+    try:
+        v = d
+        for k in keys:
+            v = v[k]
+        return v
+    except (KeyError, TypeError):
+        raise HostError(f"{tool} returned no {'.'.join(keys)}; use --range") from None
+
+
 class GitHub:
     name, kind = "gh", "PR"
 
+    def head_ref(self, n):
+        """The ref on origin that holds the head commit of PR n."""
+        return f"pull/{n}/head"
+
     def view(self, n):
-        """(body, base branch, head branch) of PR n."""
-        d = _json(run(["gh", "pr", "view", str(n), "--json", "body,baseRefName,headRefName"]), "gh")
-        return d.get("body") or "", d["baseRefName"], d["headRefName"]
+        """{body, base, head, base_sha, head_sha} of PR n (branch names and commits)."""
+        d = _json(run(["gh", "pr", "view", str(n), "--json",
+                       "body,baseRefName,headRefName,baseRefOid,headRefOid"]), "gh")
+        return {"body": d.get("body") or "", "base": d["baseRefName"], "head": d["headRefName"],
+                "base_sha": _need(d, ["baseRefOid"], "gh"), "head_sha": _need(d, ["headRefOid"], "gh")}
 
     def update(self, n, body):
         run(["gh", "pr", "edit", str(n), "--body-file", "-"], stdin=body)
@@ -92,10 +108,16 @@ class GitHub:
 class GitLab:
     name, kind = "glab", "MR"
 
+    def head_ref(self, n):
+        """The ref on origin that holds the head commit of MR n."""
+        return f"merge-requests/{n}/head"
+
     def view(self, n):
-        """(description, target branch, source branch) of MR n."""
+        """{body, base, head, base_sha, head_sha} of MR n (branch names and commits)."""
         d = _json(run(["glab", "mr", "view", str(n), "--output", "json"]), "glab")
-        return d.get("description") or "", d["target_branch"], d["source_branch"]
+        return {"body": d.get("description") or "", "base": d["target_branch"],
+                "head": d["source_branch"], "base_sha": _need(d, ["diff_refs", "base_sha"], "glab"),
+                "head_sha": _need(d, ["diff_refs", "head_sha"], "glab")}
 
     def update(self, n, body):
         run(["glab", "mr", "update", str(n), "--description-file", "-"], stdin=body)

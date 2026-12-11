@@ -99,7 +99,7 @@ There is no LLM in this path.
 
 - `base...head` (three dots): the change from the merge base. This is what a PR shows.
 - `base..head` (two dots) is the same: vchange always starts from the merge base, so new commits on `base` never show as removed.
-- `vchange pr N` and `vchange mr N` use `<base branch>...<head branch>` of the PR or MR. If the head branch is checked out, they use `HEAD`. Branches are found locally or as `origin/<name>`. Use `--range` to set the range yourself.
+- `vchange pr N` and `vchange mr N` use the base and head commits that GitHub or GitLab reports for the PR or MR (`headRefOid`, `diff_refs`), never a local branch of the same name. A missing commit is fetched from `origin` (also `pull/N/head` or `merge-requests/N/head`). Line 1 shows `<base branch>...<head branch>`. Use `--range` to set the range yourself.
 
 </details>
 
