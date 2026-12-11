@@ -135,7 +135,8 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
         comps.setdefault(f["component"], []).append(f)
         changed |= {f["component"], comp(f["old"])}
     flow = graph.file_diff(graphs["base"]["files"], graphs["head"]["files"],
-                           {f["path"] for f in files}, {f["old"]: f["path"] for f in files if f["old"] != f["path"]})
+                           {f["path"] for f in files}, {f["old"]: f["path"] for f in files if f["old"] != f["path"]},
+                           {f["path"] for f in files if f["status"] == "removed"})
     known = known_ids(head, cwd)
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd), known=known)

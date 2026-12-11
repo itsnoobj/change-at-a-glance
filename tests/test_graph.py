@@ -226,5 +226,11 @@ class TestFiles(unittest.TestCase):
                              ("new.py", "b.py"): ("unchanged", ("f",))})
 
 
+    def test_unresolved_import(self):  # review #35: the target is deleted, the importer did not change
+        base = {("a/y.py", "b/old.py"): ("f", "g"), ("a/x.py", "b/old.py"): ("f",)}
+        d = graph.file_diff(base, {}, {"b/old.py", "a/x.py"}, gone={"b/old.py"})
+        self.assertEqual(d, {("a/y.py", "b/old.py"): ("removed", ("unresolved: f", "g")),
+                             ("a/x.py", "b/old.py"): ("removed", ("f",))})
+
 if __name__ == "__main__":
     unittest.main()

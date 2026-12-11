@@ -350,7 +350,7 @@ def is_test(path):
     return bool(TEST_DIRS & set(parts[:-1]) or TEST_NAME.fullmatch(parts[-1]))
 
 
-def file_diff(base, head, changed, renames=None):
+def file_diff(base, head, changed, renames=None, gone=()):
     """Diff two file graphs ({(file, imported file): names}).
 
     changed: paths of the changed files (head path; base path if removed).
@@ -358,7 +358,9 @@ def file_diff(base, head, changed, renames=None):
     an edge of the new path. Only edges that touch a changed file, and no
     edge of a test file. Returns {(a, b): (status, names)}: names at head
     (at base for a removed edge). Status: added, removed, changed (other
-    names), unchanged.
+    names), unchanged. gone: the deleted files. A removed edge from a file
+    that did not change to a file in gone is still in the source: its
+    first name gets 'unresolved: '.
     """
     ren = renames or {}
     old = {(ren.get(a, a), ren.get(b, b)): n for (a, b), n in base.items()}
@@ -369,5 +371,8 @@ def file_diff(base, head, changed, renames=None):
         nb, nh = old.get(e), head.get(e)
         s = ("added" if nb is None else "removed" if nh is None else
              "changed" if nb != nh else "unchanged")
-        out[e] = (s, nb if nh is None else nh)
+        names = nb if nh is None else nh
+        if s == "removed" and e[0] not in changed and e[1] in gone:
+            names = ("unresolved: " + names[0],) + names[1:]
+        out[e] = (s, names)
     return out
