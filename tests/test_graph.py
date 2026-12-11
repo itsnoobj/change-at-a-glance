@@ -110,6 +110,15 @@ const outside = require('../../../etc')
         self.assertEqual(g["edges"], {("web", "lib")})
         self.assertIn("(root)", g["nodes"])
 
+    def test_comments_ignored(self):  # review #8
+        src = ("// was: import { x } from '../legacy/old'\n"
+               "/* import y from '../legacy/y'\n   require('../legacy/z') */\n"
+               "const url = 'http://example.com/*'; import a from './a' // tail\n"
+               "const t = `// not a comment ${1}`; import b from \"./b\"\n"
+               "const s = 'it\\'s'; /* unterminated\nimport c from './c'\n")
+        self.assertEqual(graph.js_imports(src), ["./a", "./b"])
+        self.assertEqual(graph.strip_js_comments("a // x\nb"), "a \nb")
+
     def test_no_self_edges(self):
         g = build({"a/x.js": "import y from './y'", "a/y.js": ""})
         self.assertEqual(g["edges"], set())

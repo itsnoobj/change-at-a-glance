@@ -108,7 +108,7 @@ There is no LLM in this path.
 
 - Python: `import a.b` and `from a.b import c` resolve from the repo root, from `src/`, and from the folder of the file. Relative imports (`from ..x import y`) resolve from the package of the file. vchange does not guess by module name (a false edge is worse than a missing edge), so `sys.path` tricks give no edge.
 - Files with no extension count as Python if the first line is a `python` shebang.
-- JS/TS: `import … from '…'`, `export … from '…'`, `import '…'`, `import('…')`, `require('…')`. Only relative paths (`./`, `../`). Tried extensions: `.ts .tsx .js .jsx .mjs`, then `/index.*`.
+- JS/TS: `import … from '…'`, `export … from '…'`, `import '…'`, `import('…')`, `require('…')`. Only relative paths (`./`, `../`). Imports in `//` and `/* */` comments do not count. Tried extensions: `.ts .tsx .js .jsx .mjs`, then `/index.*`.
 - Imports that do not resolve to a repo file are ignored.
 
 </details>

@@ -11,6 +11,9 @@ JS_RE = re.compile(r"""\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"\n]+)['"]
                    r"""|\bimport\s*\(?\s*['"]([^'"\n]+)['"]"""
                    r"""|\brequire\s*\(\s*['"]([^'"\n]+)['"]\s*\)""")
 
+JS_TOKEN_RE = re.compile(r"""'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`"""
+                         r"""|//[^\n]*|/\*.*?(?:\*/|\Z)""", re.S)
+
 
 def component(path):
     """Default component of a path: its first folder, or (root) for root files."""
@@ -94,10 +97,17 @@ def py_imports(text):
     return out
 
 
+def strip_js_comments(text):
+    """JS/TS source without // and /* */ comments. Strings stay as they are
+    (best effort: regex literals are not known)."""
+    return JS_TOKEN_RE.sub(lambda m: "" if m.group(0)[:2] == "//" else
+                           " " if m.group(0)[:2] == "/*" else m.group(0), text)
+
+
 def js_imports(text):
-    """Import specifiers from JS/TS source (relative ones only)."""
+    """Import specifiers from JS/TS source (relative ones only), comments ignored."""
     out = []
-    for m in JS_RE.finditer(text):
+    for m in JS_RE.finditer(strip_js_comments(text)):
         spec = next(g for g in m.groups() if g)
         if spec.startswith("."):
             out.append(spec)
