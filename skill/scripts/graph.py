@@ -83,6 +83,9 @@ def parse_model(text):
             continue
         m["lines"].append(line)
         kind = model_line(line)
+        word = MODEL_RE.match(line)
+        if kind is None and word and ":" not in line:  # 'person bob': a model line with no '|'
+            kind = word.group(1)
         if kind is None:
             name, sep, globs = line.partition(":")
             if not sep or not name.strip():

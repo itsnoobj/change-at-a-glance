@@ -92,6 +92,10 @@ class Model(unittest.TestCase):  # S9.1: the C4 model lines in arch.map
         self.assertEqual(m["edges"], {("a", "b"): "posts to issue #3"})
         self.assertEqual([n for n, _ in m["rules"]], ["a", "b"])
 
+    def test_model_line_with_no_bar_says_so(self):  # S9.5: it said "expected 'component: glob, glob'"
+        with self.assertRaisesRegex(ValueError, r"line 1: 'person' needs 2 to 3 fields with '\|'"):
+            graph.parse_model("person bob\n")
+
     def test_old_lines_only(self):
         m = graph.parse_model("api: src/**\ncomponent: lib/**\nedge: e/**\n")
         self.assertEqual(m["components"], {})
