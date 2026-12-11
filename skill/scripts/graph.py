@@ -48,21 +48,85 @@ def glob_re(pat):
     return re.compile(out)
 
 
-def parse_archmap(text):
-    """'component: glob, glob' lines (# comments) -> [(component, regex)].
+MODEL_RE = re.compile(r"(system|person|external|component|edge)\s+(?![:\s])")
+FIELDS = {"system": (2, 2), "person": (2, 3), "external": (2, 4), "component": (5, 5), "edge": (1, 2)}
+ID_RE = re.compile(r"[^\s|:#]+")
 
-    Raise ValueError for a line that has no 'name:' part.
+
+def model_line(line):
+    """The kind of a C4 model line ('component', 'edge', ...), or None for an old line."""
+    m = MODEL_RE.match(line)
+    return m.group(1) if m and ("|" in line or "->" in line) else None
+
+
+def parse_model(text):
+    """arch.map -> the model: {"rules": [(component, regex)], "system", "people",
+    "externals", "components", "edges", "lines"}.
+
+    Old lines: 'component: glob, glob'. Model lines ('|' between fields):
+      system ID | name
+      person ID | name [| type]
+      external ID | name [| type [| shape]]     (shape: db = a cylinder)
+      component ID | name | type | glob, glob | responsibility
+      edge A -> B [| label]
+    Globs of both kinds go in "rules" in line order (first match wins).
+    Raise ValueError (with the line number) for a bad line.
     """
-    rules = []
-    for n, line in enumerate(text.splitlines(), 1):
-        line = line.split("#", 1)[0].strip()
+    m = {"rules": [], "system": None, "people": {}, "externals": {}, "components": {},
+         "edges": {}, "lines": []}
+    names, ends = set(), []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.split("#", 1)[0].strip()
         if not line:
             continue
-        name, sep, globs = line.partition(":")
-        if not sep or not name.strip():
-            raise ValueError(f"arch.map line {n}: expected 'component: glob, glob'")
-        rules += [(name.strip(), glob_re(g)) for g in globs.split(",") if g.strip()]
-    return rules
+        m["lines"].append(line)
+        kind = model_line(line)
+        if kind is None:
+            name, sep, globs = line.partition(":")
+            if not sep or not name.strip():
+                raise ValueError(f"arch.map line {n}: expected 'component: glob, glob'")
+            names.add(name.strip())
+            m["rules"] += [(name.strip(), glob_re(g)) for g in globs.split(",") if g.strip()]
+            continue
+        fields = [f.strip() for f in line[len(kind):].split("|")]
+        lo, hi = FIELDS[kind]
+        if not lo <= len(fields) <= hi:
+            raise ValueError(f"arch.map line {n}: '{kind}' needs {lo} to {hi} fields with '|' between them")
+        head = fields[0]
+        if kind == "edge":
+            a, arrow, b = head.partition("->")
+            a, b = a.strip(), b.strip()
+            if not arrow or not ID_RE.fullmatch(a) or not ID_RE.fullmatch(b):
+                raise ValueError(f"arch.map line {n}: expected 'edge A -> B | label'")
+            m["edges"][a, b] = fields[1] if len(fields) > 1 else ""
+            ends.append((n, a, b))
+            continue
+        if not ID_RE.fullmatch(head):
+            raise ValueError(f"arch.map line {n}: '{head}' is not an ID (no spaces)")
+        if kind == "system":
+            m["system"] = {"id": head, "name": fields[1]}
+            continue
+        if any(head in m[k] for k in ("people", "externals", "components")):
+            raise ValueError(f"arch.map line {n}: ID '{head}' is used twice")
+        fields += [""] * (hi - len(fields))
+        if kind == "person":
+            m["people"][head] = {"name": fields[1], "type": fields[2] or "Person"}
+        elif kind == "external":
+            m["externals"][head] = {"name": fields[1], "type": fields[2] or "External", "shape": fields[3]}
+        else:
+            m["components"][head] = {"name": fields[1], "type": fields[2], "desc": fields[4]}
+            m["rules"] += [(head, glob_re(g)) for g in fields[3].split(",") if g.strip()]
+    known = names | set(m["people"]) | set(m["externals"]) | set(m["components"])
+    for n, a, b in ends:
+        for x in (a, b):
+            if x not in known:
+                raise ValueError(f"arch.map line {n}: edge end '{x}' is not a component, person or external")
+    return m
+
+
+def parse_archmap(text):
+    """The glob rules of arch.map: [(component, regex)] (see parse_model())."""
+    return parse_model(text)["rules"]
 
 
 def mapper(rules):

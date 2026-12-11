@@ -1,6 +1,25 @@
-# vchange components for this repo (component: glob, glob; first match wins)
-git: skill/scripts/gitio.py
-model: skill/scripts/change.py, skill/scripts/graph.py, skill/scripts/history.py
-render: skill/scripts/to_*.py
-hosts: skill/scripts/hosts.py
-cli: skill/scripts/vchange, skill/**
+# vchange architecture model (C4 style). First glob match wins.
+# Lines: system | person | external | component ID | name | type | globs | responsibility | edge A -> B | label
+system vchange | vchange
+person dev | Developer / coding agent | Person
+component cli | CLI · vchange | Component: Python | skill/scripts/vchange | Parses commands, runs the pipeline
+component model | Change model | Component | skill/scripts/change.py, skill/scripts/graph.py, skill/scripts/history.py | Collects base→head into one data object
+component render | Renderers | Component | skill/scripts/to_*.py | Writes Mermaid + file table
+component hosts | PR/MR publisher | Component | skill/scripts/hosts.py | Puts the diagram block in the PR body
+component gitio | Git adapter | Component | skill/scripts/gitio.py | Runs all git commands
+component install | Installer | Component: shell | install.sh | Links vchange and the skill into place
+component tests | Tests | Tests | tests/**, .coveragerc, .github/** | Unit tests and CI
+component docs | Docs | Docs | skill/SKILL.md, README.md, CONTRIBUTING.md, LICENSE, docs/**, tickets.md, arch.map, .gitignore | Skill, README, tickets
+external repo | Git repository | External | db
+external gh | GitHub / GitLab | External: gh, glab
+edge dev -> cli | runs vchange pr N
+edge dev -> install | runs install.sh
+edge cli -> model | builds change
+edge cli -> render | renders
+edge cli -> hosts | publishes diagram
+edge cli -> gitio | resolves the range
+edge model -> gitio | reads commits, diffs
+edge render -> model | reads the change
+edge render -> gitio | lists commits
+edge gitio -> repo | git CLI
+edge hosts -> gh | gh pr edit / glab mr update
