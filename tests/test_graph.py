@@ -84,6 +84,14 @@ class Model(unittest.TestCase):  # S9.1: the C4 model lines in arch.map
         self.assertEqual(comp("docs/a.md"), "docs")  # unmapped: the first folder
         self.assertEqual(graph.parse_archmap(self.TEXT), m["rules"])
 
+    def test_hash_in_text_is_not_a_comment(self):  # S9.5: 'PR #1' was cut to 'PR'
+        m = graph.parse_model("component a | C# app | Component | a/** | Fixes PR #1 and #2  # a note\n"
+                              "#a full line comment\n  # an indented one\nb: b/** # old line note\n"
+                              "edge a -> b | posts to issue #3\n")
+        self.assertEqual(m["components"]["a"], {"name": "C# app", "type": "Component", "desc": "Fixes PR #1 and #2"})
+        self.assertEqual(m["edges"], {("a", "b"): "posts to issue #3"})
+        self.assertEqual([n for n, _ in m["rules"]], ["a", "b"])
+
     def test_old_lines_only(self):
         m = graph.parse_model("api: src/**\ncomponent: lib/**\nedge: e/**\n")
         self.assertEqual(m["components"], {})

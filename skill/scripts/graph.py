@@ -51,6 +51,7 @@ def glob_re(pat):
 MODEL_RE = re.compile(r"(system|person|external|component|edge)\s+(?![:\s])")
 FIELDS = {"system": (2, 2), "person": (2, 3), "external": (2, 4), "component": (5, 5), "edge": (1, 2)}
 ID_RE = re.compile(r"[^\s|:#]+")
+COMMENT_RE = re.compile(r"^\s*#.*|\s#(?:\s|$).*")  # a line that starts with '#', or ' # text': 'PR #1' stays
 
 
 def model_line(line):
@@ -70,13 +71,14 @@ def parse_model(text):
       component ID | name | type | glob, glob | responsibility
       edge A -> B [| label]
     Globs of both kinds go in "rules" in line order (first match wins).
+    A comment: a line that starts with '#', or ' # ' to the end of a line ('PR #1' is text).
     Raise ValueError (with the line number) for a bad line.
     """
     m = {"rules": [], "system": None, "people": {}, "externals": {}, "components": {},
          "edges": {}, "lines": []}
     names, ends = set(), []
     for n, raw in enumerate(text.splitlines(), 1):
-        line = raw.split("#", 1)[0].strip()
+        line = COMMENT_RE.sub("", raw).strip()
         if not line:
             continue
         m["lines"].append(line)
