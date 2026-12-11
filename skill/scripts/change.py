@@ -44,6 +44,7 @@ def collect(spec, cwd=None, branch=None, label=None):
     files = gitio.numstat(base, head, three, cwd)
     comp = graph.mapper(load_archmap(cwd))
     trees = {"base": gitio.ls_tree(base_rev, cwd), "head": gitio.ls_tree(head, cwd)}
+    subs = {"base": gitio.ls_tree(base_rev, cwd, "commit"), "head": gitio.ls_tree(head, cwd, "commit")}
     cache = {}
     with gitio.BlobReader(cwd) as blobs:
         def read(path, sha):
@@ -54,8 +55,11 @@ def collect(spec, cwd=None, branch=None, label=None):
     comps, changed = {}, set()
     for f in files:
         f["component"] = comp(f["path"])
-        f["status"] = ("added" if f["old"] not in trees["base"] else
-                       "removed" if f["path"] not in trees["head"] else "changed")
+        old, new = subs["base"].get(f["old"]), subs["head"].get(f["path"])
+        if old or new:  # a submodule: its commit changed, line counts mean nothing
+            f.update(submodule=(old, new), added=0, deleted=0)
+        f["status"] = ("added" if f["old"] not in trees["base"] and not old else
+                       "removed" if f["path"] not in trees["head"] and not new else "changed")
         comps.setdefault(f["component"], []).append(f)
         changed |= {f["component"], comp(f["old"])}
     md = gitio.show(head, TICKETS_MD, cwd)

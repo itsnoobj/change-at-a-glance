@@ -104,13 +104,13 @@ def numstat(base, head, three_dot=True, cwd=None):
     return parse_numstat(git(["diff", "--numstat", "-M", f"{base}...{head}", "--"], cwd))
 
 
-def ls_tree(rev, cwd=None):
-    """{path: blob sha} of all files at rev (no submodules)."""
+def ls_tree(rev, cwd=None, kind="blob"):
+    """{path: sha} of all entries of kind at rev: 'blob' (files) or 'commit' (submodules)."""
     out = {}
     for rec in git(["ls-tree", "-r", "-z", rev], cwd).split("\0"):
         meta, _, path = rec.partition("\t")
         parts = meta.split()
-        if len(parts) == 3 and parts[1] == "blob":
+        if len(parts) == 3 and parts[1] == kind:
             out[path] = parts[2]
     return out
 

@@ -47,6 +47,9 @@ def more_id(name):
 
 def file_label(f):
     name = f["path"] if f["old"] == f["path"] else f"{f['old']} → {f['path']}"
+    if f.get("submodule"):
+        shas = "→".join(x[:7] for x in f["submodule"] if x)
+        return f"{name}\u00a0submodule\u00a0{shas}"
     return f"{name}\u00a0{change.fmt_lines(f)}".replace(" \u2212", "\u00a0\u2212")  # no wrap
 
 

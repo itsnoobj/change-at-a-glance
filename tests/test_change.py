@@ -3,6 +3,7 @@ import unittest
 
 from _util import new_repo
 import change
+import to_mermaid
 
 
 class Tickets(unittest.TestCase):
@@ -70,6 +71,27 @@ class Model(unittest.TestCase):
             ch = change.collect(spec, cwd=str(r.path))
             self.assertEqual([f["path"] for f in ch["files"]], ["app/b.py"], spec)
             self.assertEqual(ch["diff"]["nodes"], {"app": "changed"}, spec)
+
+
+    def test_submodule_bump_is_changed(self):  # review #9
+        r = new_repo(self)
+        r.commit("init", {"app/a.py": "a\n"})
+        old, new = r.git("rev-parse", "HEAD").strip(), "1" * 40
+        r.git("update-index", "--add", "--cacheinfo", f"160000,{old},vendor/sub")
+        r.commit("add sub")
+        r.git("update-index", "--cacheinfo", f"160000,{new},vendor/sub")
+        r.commit("bump sub")
+        ch = change.collect("HEAD~1..HEAD", cwd=str(r.path))
+        (f,) = ch["files"]
+        self.assertEqual((f["status"], f["submodule"]), ("changed", (old, new)))
+        self.assertEqual((f["added"], f["deleted"]), (0, 0))
+        self.assertEqual(ch["diff"]["nodes"], {"vendor": "changed"})
+        out = to_mermaid.render(ch)
+        self.assertIn(f'"vendor/sub\u00a0submodule\u00a0{old[:7]}→{new[:7]}"', out)
+        self.assertRegex(out, r"class [^ ]*f_[0-9a-f]+ changed")
+        ch = change.collect("HEAD~2..HEAD~1", cwd=str(r.path))
+        self.assertEqual((ch["files"][0]["status"], ch["files"][0]["submodule"]), ("added", (None, old)))
+        self.assertIn(f'"vendor/sub\u00a0submodule\u00a0{old[:7]}"', to_mermaid.render(ch))
 
 
 if __name__ == "__main__":
