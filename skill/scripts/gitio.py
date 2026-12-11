@@ -149,6 +149,14 @@ class BlobReader:
         self.close()
 
 
+def show(rev, path, cwd=None):
+    """Text of the file at path in rev, or None if it is not there."""
+    try:
+        return git(["cat-file", "-p", f"{rev}:{path}"], cwd)
+    except GitError:
+        return None
+
+
 def messages(base_rev, head, cwd=None):
     """Subjects and bodies of the commits in base_rev..head."""
     return git(["log", "--format=%s%n%b", f"{base_rev}..{head}"], cwd)

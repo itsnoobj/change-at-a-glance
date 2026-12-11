@@ -6,12 +6,21 @@ import gitio
 import graph
 
 ARCH_MAP = "arch.map"
-TICKET_RE = re.compile(r"\b[EST]\d+(?:\.\d+){0,2}\b")
+TICKETS_MD = "tickets.md"
+TICKET_RE = re.compile(r"\b[EST]\d+(?:\.\d+){0,2}\b")  # E1, S1.2, T1.2.3
+DOTTED_RE = re.compile(r"\b[EST]\d+(?:\.\d+){1,2}\b")  # S1.2, T1.2.3 (not S3, E2, T4)
 
 
-def ticket_ids(*texts):
-    """Unique ticket IDs (E1, S1.2, T1.2.3) in the texts, sorted naturally."""
-    ids = {m.group(0) for t in texts for m in TICKET_RE.finditer(t or "")}
+def ticket_ids(*texts, known=None):
+    """Unique ticket IDs in the texts, sorted naturally.
+
+    known: the IDs in tickets.md; only these count. Without it, an ID must
+    have a dot, because S3, E2, T4 are common words.
+    """
+    rx = TICKET_RE if known is not None else DOTTED_RE
+    ids = {m.group(0) for t in texts for m in rx.finditer(t or "")}
+    if known is not None:
+        ids &= known
     return sorted(ids, key=lambda i: (i[0], [int(n) for n in i[1:].split(".")]))
 
 
@@ -49,8 +58,10 @@ def collect(spec, cwd=None, branch=None, label=None):
                        "removed" if f["path"] not in trees["head"] else "changed")
         comps.setdefault(f["component"], []).append(f)
         changed |= {f["component"], comp(f["old"])}
+    md = gitio.show(head, TICKETS_MD, cwd)
+    known = {m.group(0) for m in TICKET_RE.finditer(md)} if md is not None else None
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
-                         gitio.messages(base_rev, head, cwd))
+                         gitio.messages(base_rev, head, cwd), known=known)
     return {"range": label or spec, "files": files, "components": comps, "tickets": tickets,
             "diff": graph.diff(graphs["base"], graphs["head"], changed)}
 

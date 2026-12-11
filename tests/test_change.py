@@ -9,7 +9,20 @@ class Tickets(unittest.TestCase):
     def test_ticket_ids(self):
         got = change.ticket_ids("feat/S1.10-x", "T1.2.3 add\nfix S1.2 and S1.2, E2\nST1 x1.2 S1.2.3.4",
                                 None)
-        self.assertEqual(got, ["E2", "S1.2", "S1.2.3", "S1.10", "T1.2.3"])
+        self.assertEqual(got, ["S1.2", "S1.2.3", "S1.10", "T1.2.3"])  # no dot, no ID: E2 is out
+
+    def test_false_ticket_ids(self):  # review #14
+        self.assertEqual(change.ticket_ids("S3 bucket fix on E2 with a T4 GPU, step S1"), [])
+        known = {"E2", "S1.2"}
+        self.assertEqual(change.ticket_ids("E2 and S1.2, S3 bucket, T9.9.9", known=known), ["E2", "S1.2"])
+
+    def test_tickets_md_at_head_filters(self):
+        r = new_repo(self)
+        r.commit("init", {"tickets.md": "- E3 epic\n  - S2.1 story\n"})
+        r.git("checkout", "-q", "-b", "feat/S2.1-pr")
+        r.commit("S3 bucket fix for E3, see S9.9", {"b/x.py": ""})
+        ch = change.collect("main...HEAD", cwd=str(r.path))
+        self.assertEqual(ch["tickets"], ["E3", "S2.1"])
 
     def test_branch_and_messages(self):
         r = new_repo(self)
@@ -17,13 +30,13 @@ class Tickets(unittest.TestCase):
         r.git("checkout", "-q", "-b", "feat/S2.1-pr")
         r.commit("T1.1.1 add reader\n\nbody mentions E3", {"b/x.py": ""})
         ch = change.collect("main..HEAD", cwd=str(r.path))
-        self.assertEqual(ch["tickets"], ["E3", "S2.1", "T1.1.1"])
-        self.assertTrue(change.summary(ch)[0].endswith(" · Tickets: E3, S2.1, T1.1.1"))
+        self.assertEqual(ch["tickets"], ["S2.1", "T1.1.1"])
+        self.assertTrue(change.summary(ch)[0].endswith(" · Tickets: S2.1, T1.1.1"))
         ch = change.collect("main..HEAD", cwd=str(r.path), branch="other")
-        self.assertEqual(ch["tickets"], ["E3", "T1.1.1"])
+        self.assertEqual(ch["tickets"], ["T1.1.1"])
         r.git("checkout", "-q", "--detach")
         ch = change.collect("main..HEAD", cwd=str(r.path))
-        self.assertEqual(ch["tickets"], ["E3", "T1.1.1"])
+        self.assertEqual(ch["tickets"], ["T1.1.1"])
 
     def test_no_tickets(self):
         r = new_repo(self)
