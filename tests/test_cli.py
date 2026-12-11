@@ -26,7 +26,7 @@ class Diff(Base):
         code, out, err = self.run_cli("diff", "HEAD~3..HEAD")
         self.assertEqual(code, 0, err)
         self.assertNotIn("```mermaid", out)  # S7.1: no import edge, so no diagram
-        self.assertIn("Not in diagram (no imports): api +3 \u22120 · lib +1 \u22120\n", out)
+        self.assertIn("Not in diagram (no imports to or from other components): api +3 \u22120 · lib +1 \u22120\n", out)
         self.assertNotIn("subgraph", out)
         self.assertIn("| api | `api/x.py` | +3 \u22120 |", out)  # S5: file table under the diagram
         self.assertIn("| lib | `lib/b.bin` | binary |", out)
@@ -80,7 +80,7 @@ class Diff(Base):
         p = subprocess.run([sys.executable, str(SCRIPTS / "vchange"), "diff", "HEAD~1..HEAD"],
                            cwd=self.r.path, capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("Not in diagram (no imports): api +1 \u22120", p.stdout)
+        self.assertIn("Not in diagram (no imports to or from other components): api +1 \u22120", p.stdout)
 
 
 class Report(Base):
@@ -101,7 +101,7 @@ class Report(Base):
             a1 = f.read()
         md = a1.decode()
         self.assertTrue(md.startswith(first + "\nLegend: "))
-        self.assertIn("\nNot in diagram (no imports): api +3 \u22120", md)
+        self.assertIn("\nNot in diagram (no imports to or from other components): api +3 \u22120", md)
         self.assertIn("\n| component | file | +/− |\n", md)  # S6.3: the file table is in arch.md
         self.assertEqual(self.r.git("status", "--porcelain"), "")
         self.run_cli("report", "HEAD~3...HEAD")

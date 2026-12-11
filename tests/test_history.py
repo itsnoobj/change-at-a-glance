@@ -121,7 +121,7 @@ class TestRender(unittest.TestCase):
         self.assertEqual(page.count("### Components\n"), 3)
         self.assertRegex(last, r"(?s)Tickets: S1\.2\n\n### Components\n\nArrow A → B[^\n]*\n\n```mermaid\n.*```\n\n"
                          r"### File flow\n\nArrow A → B: A imports B[^\n]*\n\n```mermaid\n.*\|\"core\.db\"\|.*```\n\n### Files\n\n\| component ")
-        self.assertIn("Not in diagram (no imports): docs +1 \u22120\n", page)
+        self.assertIn("Not in diagram (no imports to or from other components): docs +1 \u22120\n", page)
         self.assertEqual(to_history.render("HEAD~4...HEAD", cwd=r.path)[1], page)  # deterministic
         self.assertEqual(len(to_history.render("HEAD~4...HEAD", "commit", r.path)[1].split("\n## ")), 5)
 

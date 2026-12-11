@@ -77,7 +77,7 @@ class Render(unittest.TestCase):
         self.assertNotIn(e, out)
         self.assertEqual(len(tm.EDGE_RE.findall(out)), 4)
         md = tm.markdown(m)
-        self.assertIn("```\n\nNot in diagram (no imports): e +3 −2 · t +0 −4\n", md)
+        self.assertIn("```\n\nNot in diagram (no imports to or from other components): e +3 −2 · t +0 −4\n", md)
 
 
 def flow_model(files, edges, comp=None):
@@ -262,7 +262,7 @@ class Table(unittest.TestCase):
     def test_markdown_with_table(self):
         out = tm.markdown(model([f("a/x.py")]), files=True)
         self.assertTrue(out.endswith("\n\n### Components\n\nNo import edges between these components.\n\n"
-                                     "Not in diagram (no imports): a +1 −0\n\n### File flow\n\n"
+                                     "Not in diagram (no imports to or from other components): a +1 −0\n\n### File flow\n\n"
                                      "No import edges between these files.\n\nNot in diagram (no imports): a/x.py +1 −0\n\n"
                                      "### Files\n\n| component | file | +/− |\n|---|---|---|\n| a | `a/x.py` | +1 −0 |\n"))
         self.assertNotIn("| component", tm.markdown(model([f("a/x.py")])))

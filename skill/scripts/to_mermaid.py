@@ -147,17 +147,17 @@ def fit(ch, budget=BUDGET):
     return text
 
 
-def not_shown(items, cap=None):
+def not_shown(items, cap=None, why="no imports"):
     """'Not in diagram (no imports): a +1 −0 · b +2 −2' for [(name, files)], or ''.
 
-    cap: max names, then '+K more'.
+    cap: max names, then '+K more'. why: the text in the parentheses.
     """
     items = [(n, fs) for n, fs in items if fs]
     if not items:
         return ""
     shown = items[:cap] if cap else items
     more = items[len(shown):]
-    return "Not in diagram (no imports): " + " \u00b7 ".join(
+    return f"Not in diagram ({why}): " + " \u00b7 ".join(
         [f"{md_cell(n)} {change.sum_lines(fs)}" for n, fs in shown]
         + ([f"+{len(more)} more {change.sum_lines([f for _, fs in more for f in fs])}"] if more else []))
 
@@ -167,7 +167,8 @@ def components_md(ch, text):
     the line of the components that are not in it. text: from fit()."""
     _, edges, isolated = view(ch, *ch.get("view", (False, None)))
     out = [COMP_KEY, "```mermaid\n" + text + "```"] if edges else ["No import edges between these components."]
-    note = not_shown((c, ch["components"].get(c, [])) for c in isolated)
+    note = not_shown(((c, ch["components"].get(c, [])) for c in isolated),
+                     why="no imports to or from other components")
     return "\n\n".join(out + ([note] if note else [])) + "\n"
 
 

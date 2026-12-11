@@ -88,7 +88,7 @@ class Model(unittest.TestCase):
         self.assertEqual((f["added"], f["deleted"]), (0, 0))
         self.assertEqual(ch["diff"]["nodes"], {"vendor": "changed"})
         self.assertIn(f"| vendor | `vendor/sub` | submodule {old[:7]}→{new[:7]} |", to_mermaid.table(ch))
-        self.assertIn("Not in diagram (no imports): vendor +0 \u22120", to_mermaid.markdown(ch))
+        self.assertIn("Not in diagram (no imports to or from other components): vendor +0 \u22120", to_mermaid.markdown(ch))
         ch = change.collect("HEAD~2..HEAD~1", cwd=str(r.path))
         self.assertEqual((ch["files"][0]["status"], ch["files"][0]["submodule"]), ("added", (None, old)))
         self.assertIn(f"| `vendor/sub` | submodule {old[:7]} |", to_mermaid.table(ch))
