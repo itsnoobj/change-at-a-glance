@@ -2,6 +2,7 @@
 import ast
 import posixpath
 import re
+import sys
 
 ROOT = "(root)"
 PY_EXT = (".py",)
@@ -118,8 +119,38 @@ def _py_file(base_dir, parts, files):
     return None
 
 
-def resolve_py(path, imp, files):
-    """Repo paths that one Python import refers to."""
+def py_index(files):
+    """{last module name: [module path without .py or /__init__.py]} for .py files."""
+    idx = {}
+    for f in files:
+        if f.endswith("/__init__.py"):
+            m = f[:-12]
+        elif f.endswith(".py"):
+            m = f[:-3]
+        else:
+            continue
+        idx.setdefault(m.rsplit("/", 1)[-1], []).append(m)
+    return idx
+
+
+STDLIB = set(getattr(sys, "stdlib_module_names", ()))
+
+
+def _unique_suffix(mod, files, idx):
+    """The one repo file whose module path ends with mod (for sys.path tricks)."""
+    if idx is None or not mod or mod[0] in STDLIB:
+        return None
+    tail = "/".join(mod)
+    hits = [m for m in idx.get(mod[-1], ()) if m == tail or m.endswith("/" + tail)]
+    return _py_file(hits[0], [], files) if len(hits) == 1 else None
+
+
+def resolve_py(path, imp, files, idx=None):
+    """Repo paths that one Python import refers to.
+
+    Absolute imports are tried from the repo root, src/, and the file's own
+    folder; then as the unique repo module with that path suffix.
+    """
     level, module, names = imp
     mod = module.split(".") if module else []
     if level:
@@ -129,7 +160,6 @@ def resolve_py(path, imp, files):
         roots = [d]
     else:
         roots = ["", "src", posixpath.dirname(path)]  # repo root, src layout, script dir
-    out = []
     for root in roots:
         hits = [h for h in (_py_file(root, mod + [n], files) for n in names) if h]
         if not hits:
@@ -142,9 +172,14 @@ def resolve_py(path, imp, files):
             h = _py_file(root, [], files)
             hits = [h] if h else []
         if hits:
-            out += hits
-            break
-    return out
+            return hits
+    if not level:
+        for k in range(len(mod), 0, -1):
+            for parts in ([mod + [n] for n in names] if k == len(mod) else []) + [mod[:k]]:
+                h = _unique_suffix(parts, files, idx)
+                if h:
+                    return [h]
+    return []
 
 
 def resolve_js(path, spec, files):
@@ -157,11 +192,13 @@ def resolve_js(path, spec, files):
     return []
 
 
-def resolve(path, imports, files):
-    fn = resolve_py if path.endswith(PY_EXT) else resolve_js
+def resolve(path, imports, files, idx=None):
     out = set()
     for imp in imports:
-        out.update(fn(path, imp, files))
+        if path.endswith(PY_EXT):
+            out.update(resolve_py(path, imp, files, idx))
+        else:
+            out.update(resolve_js(path, imp, files))
     out.discard(path)
     return out
 
@@ -174,12 +211,12 @@ def build(tree, read, comp=component):
     """
     files = set(tree)
     nodes = {comp(p) for p in files}
-    edges = set()
+    edges, idx = set(), py_index(files)
     for p in sorted(files):
         if not supported(p):
             continue
         a = comp(p)
-        for t in resolve(p, read(p, tree[p]), files):
+        for t in resolve(p, read(p, tree[p]), files, idx):
             b = comp(t)
             if a != b:
                 edges.add((a, b))

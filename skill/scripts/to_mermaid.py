@@ -54,6 +54,7 @@ def render(ch):
             out.append(f"  {cid}[{label(name)}]")
             continue
         out.append(f"  subgraph {cid}[{label(name)}]")
+        out.append("    direction LR")
         for f in files[:MAX_FILES]:
             out.append(f"    {file_id(f['path'])}[{label(file_label(f))}]")
             classes[f["status"]].append(file_id(f["path"]))

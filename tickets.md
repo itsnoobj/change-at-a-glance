@@ -12,7 +12,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [ ] 📘 ⚪ **S0.3 Previous state = rebuild from base commit** — no snapshot storage; read files with `git show base:path`
     > dod: owner agrees
 
-- [ ] 🏔️ 🟡 **E1 Change diagram from base..head** — `vchange diff base..head` prints a color-coded Mermaid diagram
+- [x] 🏔️ 🟢 **E1 Change diagram from base..head** — `vchange diff base..head` prints a color-coded Mermaid diagram
   > scope: files, components, import edges, graph diff, ticket IDs · not: PR upload (E2)
   > invariant: same input gives byte-identical output
   > dod: run on a real repo range; the Mermaid renders in `mo` with green/red/yellow nodes and `+N −M`
@@ -32,13 +32,13 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     - [x] ▫️ 🟢 T1.3.2 classDef + linkStyle colors, legend
   - [x] 📘 🟢 **S1.4 Component mapping in `arch.map`** — `component: glob, glob` lines override the top-folder default
     > dod: a test with `arch.map` groups `src/api/**` as `api` in the diagram
-  - [ ] 📘 🟡 **S1.5 Ticket IDs on the diagram** — read `S1.2` / `T1.2.3` from branch name and commit messages
+  - [x] 📘 🟢 **S1.5 Ticket IDs on the diagram** — read `S1.2` / `T1.2.3` from branch name and commit messages
     > dod: commit message "T1.1.1 add reader" shows `T1.1.1` in the summary line
 
-- [ ] 🏔️ ⚪ **E2 Put it where it is seen** — diagram in the PR body and in a local HTML page
+- [ ] 🏔️ 🟡 **E2 Put it where it is seen** — diagram in the PR body and in a local HTML page
   > invariant: the tool replaces only its own block between markers; the rest of the PR body stays unchanged
   > dod: a real GitHub PR body shows the rendered diagram
-  - [ ] 📘 ⚪ **S2.1 `vchange pr <N>` updates a GitHub PR body** — via `gh pr view/edit`, between `<!-- vchange:start/end -->` — blocked by: S1.3
+  - [ ] 📘 🟡 **S2.1 `vchange pr <N>` updates a GitHub PR body** — via `gh pr view/edit`, between `<!-- vchange:start/end -->` — blocked by: S1.3
     > dod: run twice on a PR; one block only, other text kept
   - [ ] 📘 ⚪ **S2.2 `vchange open` local HTML view** — one HTML file with mermaid.js, opens in the browser
     > dod: `vchange open main..HEAD` opens a page with the colored diagram

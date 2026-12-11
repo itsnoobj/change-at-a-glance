@@ -146,3 +146,17 @@ class BlobReader:
 
     def __exit__(self, *exc):
         self.close()
+
+
+def messages(base_rev, head, cwd=None):
+    """Subjects and bodies of the commits in base_rev..head."""
+    return git(["log", "--format=%s%n%b", f"{base_rev}..{head}"], cwd)
+
+
+def branch_name(head, cwd=None):
+    """Short ref name of head ('HEAD' -> current branch); '' if detached or not a ref."""
+    try:
+        name = git(["rev-parse", "--abbrev-ref", head], cwd).strip()
+    except GitError:
+        return ""
+    return "" if name == "HEAD" else name

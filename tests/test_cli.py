@@ -113,5 +113,14 @@ class Edges(unittest.TestCase):
         self.assertEqual((code, err), (2, "vchange: arch.map line 1: expected 'component: glob, glob'\n"))
 
 
+    def test_dod_s1_5(self):
+        r = new_repo(self)
+        r.commit("init", {"a/x.py": ""})
+        r.commit("T1.1.1 add reader", {"a/x.py": "x\n"})
+        with chdir(r.path):
+            code, out, _ = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
+        self.assertIn("Tickets: T1.1.1", out.splitlines()[0])
+
+
 if __name__ == "__main__":
     unittest.main()

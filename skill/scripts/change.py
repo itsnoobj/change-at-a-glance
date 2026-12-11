@@ -1,10 +1,18 @@
 """Collect one change (base..head) into a plain dict for the renderers."""
 import os
+import re
 
 import gitio
 import graph
 
 ARCH_MAP = "arch.map"
+TICKET_RE = re.compile(r"\b[EST]\d+(?:\.\d+){0,2}\b")
+
+
+def ticket_ids(*texts):
+    """Unique ticket IDs (E1, S1.2, T1.2.3) in the texts, sorted naturally."""
+    ids = {m.group(0) for t in texts for m in TICKET_RE.finditer(t or "")}
+    return sorted(ids, key=lambda i: (i[0], [int(n) for n in i[1:].split(".")]))
 
 
 def load_archmap(cwd=None):
@@ -16,8 +24,11 @@ def load_archmap(cwd=None):
         return graph.parse_archmap(f.read())
 
 
-def collect(spec, cwd=None):
-    """Build the change model for a range spec like 'main...HEAD'."""
+def collect(spec, cwd=None, branch=None):
+    """Build the change model for a range spec like 'main...HEAD'.
+
+    branch: the head branch name, if known (else it is read from git).
+    """
     base, head, three = gitio.parse_range(spec)
     base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
@@ -37,7 +48,9 @@ def collect(spec, cwd=None):
                        "removed" if f["path"] not in trees["head"] else "changed")
         comps.setdefault(f["component"], []).append(f)
         changed |= {f["component"], comp(f["old"])}
-    return {"range": spec, "files": files, "components": comps,
+    tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
+                         gitio.messages(base_rev, head, cwd))
+    return {"range": spec, "files": files, "components": comps, "tickets": tickets,
             "diff": graph.diff(graphs["base"], graphs["head"], changed)}
 
 
@@ -59,6 +72,8 @@ def summary(ch):
              f" · components {count(d['nodes'], 'changed')} changed,"
              f" {count(d['nodes'], 'added')} added, {count(d['nodes'], 'removed')} removed"
              f" · edges +{count(d['edges'], 'added')} \u2212{count(d['edges'], 'removed')}")
+    if ch.get("tickets"):
+        first += " · Tickets: " + ", ".join(ch["tickets"])
     return [first, LEGEND]
 
 

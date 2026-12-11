@@ -69,6 +69,12 @@ class Python(unittest.TestCase):
                    "tools/helper.py": ""})
         self.assertEqual(g["edges"], {("tools", "src")})
 
+    def test_unique_suffix_fallback(self):
+        g = build({"tests/t.py": "import to_html\nimport json\nfrom pkg import mod\nimport dup\n",
+                   "skill/scripts/to_html.py": "", "lib/json.py": "",
+                   "x/pkg/mod.py": "", "y/dup.py": "", "z/dup.py": ""})
+        self.assertEqual(g["edges"], {("tests", "skill"), ("tests", "x")})
+
     def test_syntax_error_ignored(self):
         self.assertEqual(graph.py_imports("def (:\n"), [])
         self.assertEqual(graph.py_imports("x = 1\0"), [])
