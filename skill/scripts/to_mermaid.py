@@ -260,7 +260,8 @@ def render_flow(ch, nodes, edges):
     groups, classes = {}, {k: [] for k in STYLE}
     for p, f in nodes.items():
         groups.setdefault(f["component"] if f else comp.get(p, graph.component(p)), []).append(p)
-    short, docs = short_names(nodes), ch.get("flow", {}).get("doc", {})
+    docs = ch.get("flow", {}).get("doc", {})
+    short = {p: s for g in groups.values() for p, s in short_names(g).items()}  # unique in its subgraph
     for name in sorted(groups):
         out.append(f"  subgraph {node_id('s_', name)}[{group_label(name)}]")
         for p in sorted(groups[name]):

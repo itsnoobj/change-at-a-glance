@@ -172,6 +172,8 @@ class Flow(unittest.TestCase):  # S7.2
         out = tm.render_flow(m, *tm.flow_view(m)[:2])
         for text in ("main.py +1 −0", "orders/__init__.py", "api/users/__init__.py", "x/users/__init__.py"):
             self.assertIn(f'["{text}"]', out)
+        m = flow_model([f("a/m0.py")], {("a/m0.py", "b/m0.py"): ("added", ("X",))})
+        self.assertIn('["m0.py"]', tm.render_flow(m, *tm.flow_view(m)[:2]))  # the subgraph tells them apart
         self.assertEqual(tm.short_names(["a/x.py", "b/a/x.py", "c"]),
                          {"a/x.py": "a/x.py", "b/a/x.py": "b/a/x.py", "c": "c"})
 
