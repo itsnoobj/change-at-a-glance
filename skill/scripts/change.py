@@ -24,6 +24,30 @@ def ticket_ids(*texts, known=None):
     return sorted(ids, key=lambda i: (i[0], [int(n) for n in i[1:].split(".")]))
 
 
+def known_ids(rev, cwd=None):
+    """The ticket IDs in tickets.md at rev, or None if rev has no tickets.md."""
+    md = gitio.show(rev, TICKETS_MD, cwd)
+    return {m.group(0) for m in TICKET_RE.finditer(md)} if md is not None else None
+
+
+def lead_id(subject, known=None):
+    """The ticket ID at the start of a commit subject, or None.
+
+    The same filter as ticket_ids: with known, only those IDs count.
+    """
+    m = TICKET_RE.match(subject.lstrip())
+    return m.group(0) if m and ticket_ids(m.group(0), known=known) else None
+
+
+def lead_title(subject, tid=None):
+    """'<ID> <subject without the ID>', or the subject if tid is None."""
+    subject = " ".join(subject.split())
+    if tid is None:
+        return subject
+    rest = subject[len(tid):].lstrip(" :-\u2014")
+    return f"{tid} {rest}".rstrip()
+
+
 def load_archmap(cwd=None):
     """Rules from arch.map in the root of the work tree ([] if there is none)."""
     path = os.path.join(gitio.toplevel(cwd), ARCH_MAP)
@@ -66,8 +90,7 @@ def collect(spec, cwd=None, branch=None, label=None):
                        "removed" if f["path"] not in trees["head"] and not new else "changed")
         comps.setdefault(f["component"], []).append(f)
         changed |= {f["component"], comp(f["old"])}
-    md = gitio.show(head, TICKETS_MD, cwd)
-    known = {m.group(0) for m in TICKET_RE.finditer(md)} if md is not None else None
+    known = known_ids(head, cwd)
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd), known=known)
     return {"range": label or spec, "base": base, "head": head, "files": files, "components": comps, "tickets": tickets,

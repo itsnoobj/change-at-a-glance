@@ -73,13 +73,13 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [x] 📘 🟢 **S5.4 Devil's advocate pass on E5** — independent review; findings appended to `docs/review.md`
     > dod: each new finding fixed or answered — blocked by: S5.3
 
-- [ ] 🏔️ ⚪ **E6 History: architecture + files for each change** — one Markdown page, one section per change, each compared to the change before it
+- [ ] 🏔️ 🟡 **E6 History: architecture + files for each change** — one Markdown page, one section per change, each compared to the change before it
   > scope: `vchange history <range> [--by ticket|commit]` writes `.vchange/history.md` · not: line-level code diff (owner: "files is enough")
   > invariant: stdlib only · Markdown + Mermaid only (no custom HTML) · deterministic
   > dod: `vchange history f2da993...HEAD` on this repo writes history.md; `mo` shows one section per story with a colored arch diagram and a file table
-  - [ ] 📘 ⚪ **S6.1 Group commits into changes** — by first ticket ID in the subject (consecutive commits merge); no ID → own section; `--by commit` → one per commit
+  - [x] 📘 🟢 **S6.1 Group commits into changes** — by first ticket ID in the subject (consecutive commits merge); no ID → own section; `--by commit` → one per commit
     > dod: this repo gives sections S1.1 … S5.4 in order, plus "Plan" commits as their own sections
-  - [ ] 📘 ⚪ **S6.2 history.md renderer** — per section: heading, compared-to line, summary, Mermaid arch diff, file table
+  - [ ] 📘 🟡 **S6.2 history.md renderer** — per section: heading, compared-to line, summary, Mermaid arch diff, file table
     > dod: each section's diagram compares its last commit with the previous section's last commit; renders with mmdc
   - [ ] 📘 ⚪ **S6.3 Remove the line-level diff page** — `files.html` and `udiff.py` go; `report` writes `arch.md` with the file table
     > dod: no `files.html` written; tests ≥ 90% coverage; README and SKILL.md updated

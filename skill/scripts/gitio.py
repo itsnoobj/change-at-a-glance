@@ -191,6 +191,13 @@ def messages(base_rev, head, cwd=None):
     return git(["log", "--no-color", "--format=%s%n%b", f"{base_rev}..{head}"], cwd)
 
 
+def first_parents(base_rev, head, cwd=None):
+    """[(sha, subject)] of the first-parent commits in base_rev..head, oldest first."""
+    out = git(["rev-list", "--reverse", "--first-parent", "--no-commit-header",
+               "--format=%H%x00%s", f"{base_rev}..{head}"], cwd)
+    return [tuple(line.split("\0", 1)) for line in out.splitlines() if "\0" in line]
+
+
 def branch_name(head, cwd=None):
     """Short ref name of head ('HEAD' -> current branch); '' if detached or not a ref."""
     try:
