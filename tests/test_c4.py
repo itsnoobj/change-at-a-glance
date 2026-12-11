@@ -173,6 +173,18 @@ class Collect(unittest.TestCase):
         self.assertEqual(a["diff"]["nodes"].get("jobs"), "added")
         self.assertEqual(b["diff"]["nodes"].get("night"), "changed")
         self.assertNotIn("jobs", b["diff"]["nodes"])
+    def test_colocated_test_is_not_an_architecture_edge(self):  # S9.5: core/c_test.py imports pub
+        r = new_repo(self)
+        r.commit("init", {"cli/main.py": "import core.c\n", "core/c.py": "x = 1\n", "pub/p.py": "y = 2\n",
+                          "arch.map": MODEL})
+        r.commit("S1.1 test", {"core/c_test.py": "import core.c\nimport pub.p\n", "core/c.py": "x = 2\n"})
+        with chdir(r.path):
+            ch = change.collect("HEAD~1...HEAD")
+            self.assertNotIn(("core", "pub"), ch["diff"]["edges"])
+            self.assertNotIn(("core", "pub"), ch["drift"]["unlabelled"])
+            (r.path / "arch.map").write_text("")  # no model: the import diagram still counts it
+            self.assertEqual(change.collect("HEAD~1...HEAD")["diff"]["edges"].get(("core", "pub")), "added")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,7 +17,7 @@ def snapshot(cwd=None):
     model = change.load_model(cwd)
     comp = graph.mapper(model["rules"])
     with change.Cache(cwd) as cache:
-        g = cache.graph("HEAD", comp)
+        g = cache.graph("HEAD", comp, skip_tests=bool(model["components"]))
         tree = cache.tree("HEAD")
         docs = {p: cache.docs.get(sha, "") for p, sha in tree.items()}
     return model, comp, tree, g, docs
@@ -57,6 +57,8 @@ def context(cwd=None):
                if not graph.is_test(p) and (p.endswith(graph.PY_EXT + graph.JS_EXT) or docs[p])]
     names = {}
     for (a, b), ns in g["files"].items():
+        if graph.is_test(a):  # a test is not architecture (see graph.build)
+            continue
         e = (comp(a), comp(b))
         if e[0] != e[1] and not (model["components"] and any(graph.is_hidden(model, c) for c in e)):
             names.setdefault(e, set()).update(ns)

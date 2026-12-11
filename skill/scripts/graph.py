@@ -400,13 +400,14 @@ def resolve(path, imports, files):
     return {t: tuple(sorted(n)) for t, n in out.items()}
 
 
-def build(tree, read, comp=component):
+def build(tree, read, comp=component, skip_tests=False):
     """Component graph at one revision.
 
     tree: {path: blob sha}; read(path, sha) -> raw imports (cached by the caller);
     comp: path -> component. Returns {"nodes": set, "edges": {(a, b): n},
     "files": {(file, imported file): imported names}}. n: the file imports
-    that make the edge.
+    that make the edge. skip_tests: the imports of a test file (is_test())
+    make no component edge (a test next to the code is not architecture).
     """
     files = set(tree)
     nodes = {comp(p) for p in files}
@@ -418,7 +419,7 @@ def build(tree, read, comp=component):
         for t, names in sorted(resolve(p, read(p, tree[p]), files).items()):
             links[p, t] = names
             b = comp(t)
-            if a != b:
+            if a != b and not (skip_tests and is_test(p)):
                 edges[a, b] = edges.get((a, b), 0) + 1
     return {"nodes": nodes, "edges": edges, "files": links}
 

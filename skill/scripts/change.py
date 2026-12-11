@@ -100,14 +100,16 @@ class Cache:
                 return self.docs.get(sha, "")
         return ""
 
-    def graph(self, rev, comp, key=None):
-        """The graph of rev with comp. key: what makes comp (the glob rules); a
-        graph is cached per (rev, key), so two models never share one."""
-        if (rev, key) not in self.graphs:
+    def graph(self, rev, comp, key=None, skip_tests=False):
+        """The graph of rev with comp (graph.build). key: what makes comp (the
+        glob rules); a graph is cached per (rev, key, skip_tests), so two models
+        never share one."""
+        k = (rev, key, skip_tests)
+        if k not in self.graphs:
             if self.blobs is None:
                 self.blobs = gitio.BlobReader(self.cwd)
-            self.graphs[rev, key] = graph.build(self.tree(rev), self.read, comp)
-        return self.graphs[rev, key]
+            self.graphs[k] = graph.build(self.tree(rev), self.read, comp, skip_tests)
+        return self.graphs[k]
 
     def __enter__(self):
         return self
@@ -139,7 +141,7 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
         revs = {"base": base_rev, "head": head}
         trees = {k: cache.tree(r) for k, r in revs.items()}
         subs = {k: cache.tree(r, "commit") for k, r in revs.items()}
-        graphs = {k: cache.graph(r, comp, key) for k, r in revs.items()}
+        graphs = {k: cache.graph(r, comp, key, bool(model["components"])) for k, r in revs.items()}
     else:
         graphs = {k: {"nodes": set(), "edges": {}, "files": {}} for k in ("base", "head")}
     comps, changed = {}, set()
