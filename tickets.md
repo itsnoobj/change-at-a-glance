@@ -84,7 +84,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [x] 📘 🟢 **S6.3 Remove the line-level diff page** — `files.html` and `udiff.py` go; `report` writes `arch.md` with the file table
     > dod: no `files.html` written; tests ≥ 90% coverage; README and SKILL.md updated
 
-- [ ] 🏔️ 🟡 **E7 Clear flow diagrams** — owner: component diagram is unclear; files must show how they import each other
+- [x] 🏔️ 🟢 **E7 Clear flow diagrams** — owner: component diagram is unclear; files must show how they import each other
   > scope: cleaner component diagram + new file-level flow diagram per change · not: line-level code diff
   > invariant: stdlib only · Markdown + Mermaid · deterministic · each diagram renders with mmdc
   > dod: for S2.1 on this repo, the page shows `cli/vchange → hosts.py` as a green edge labelled with the imported names, and the component diagram has no isolated boxes
@@ -94,5 +94,5 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: S2.1 shows `vchange → hosts.py` green with its imported names; unchanged neighbours grey; renders with mmdc
   - [x] 📘 🟢 **S7.3 Use both diagrams in history, report, diff and pr** — section order: component diagram, file flow, file table
     > dod: history.md for this repo renders all blocks with mmdc; PR body stays under the size budget
-  - [ ] 📘 🟡 **S7.4 Devil's advocate pass on E7** — independent review; fix what is real — blocked by: S7.3
+  - [x] 📘 🟢 **S7.4 Devil's advocate pass on E7** — independent review; fix what is real — blocked by: S7.3
     > dod: findings appended to docs/review.md, each fixed or answered
