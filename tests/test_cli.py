@@ -160,6 +160,27 @@ class Report(Base):
         self.assertEqual((code, len(out.splitlines())), (0, 3))
         popen.assert_not_called()
 
+    def test_clean(self):  # review #30: --clean removes the old report folders, only with the flag
+        with mock.patch.object(cli, "Popen"):
+            old = self.run_cli("report", "HEAD~3...HEAD~1")[1].splitlines()[1]
+            self.run_cli("report", "HEAD~2...HEAD")
+            root = self.r.path / ".vchange"
+            (root / "notes").mkdir()
+            (root / "keep.txt").write_text("k")
+            (root / "ccccccc...ddddddd").write_text("a file, not a report folder")
+            os.symlink(self.r.path, root / "aaaaaaa...bbbbbbb")
+            self.assertEqual(len(list(root.iterdir())), 6)
+            code, out, err = self.run_cli("report", "HEAD~3...HEAD", "--clean")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(len(out.splitlines()), 3)
+        self.assertEqual(err, "vchange: removed 3 old report folders\n")
+        self.assertEqual(sorted(p.name for p in root.iterdir()), sorted([self.folder().name, "ccccccc...ddddddd", "keep.txt", "notes"]))
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue((self.r.path / "README").exists())  # the link is removed, not followed
+        with mock.patch.object(cli, "Popen"):
+            code, _, err = self.run_cli("report", "HEAD~3...HEAD", "--clean")
+        self.assertEqual((code, err), (0, ""))
+
     def test_errors_and_default(self):
         self.assertEqual(self.run_cli("report", "a..b", "c..d")[0], 2)
         self.assertEqual(self.run_cli("open", "a..b", "c..d")[0], 2)

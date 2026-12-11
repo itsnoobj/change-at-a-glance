@@ -7,6 +7,10 @@
                            component diagram) and files.html (side-by-side diff) in
                            the repo root; --open opens files.html in the browser;
                            --mo opens arch.md in mo (detached, no stdin)
+  vchange report [RANGE] --clean
+                           also remove the other report folders in .vchange/
+                           (only names <base7>...<head7>); without it, old
+                           folders stay
   vchange open [RANGE] [--no-open] [--mo]
                            same as report --open (--no-open: only write the files)
   vchange pr N [--range RANGE] [--dry-run]
@@ -30,6 +34,7 @@ arch.md path on line 2 and the files.html path on line 3.
 Exit codes: 0 ok, 1 git error, 2 bad usage.
 """
 import os
+import re
 import shutil
 import sys
 from subprocess import DEVNULL, Popen
@@ -88,8 +93,35 @@ def write_report(spec):
     return change.summary(ch)[0], *paths
 
 
-def report(spec, show, mo=False):
+REPORT_NAME = re.compile(r"[0-9a-f]{7}\.\.\.[0-9a-f]{7}")
+
+
+def clean(keep):
+    """Remove the report folders (<base7>...<head7>) in .vchange/ other than keep.
+
+    Other names stay. A symlink is removed, never followed. Return the count.
+    """
+    root, n = os.path.dirname(keep), 0
+    for name in sorted(os.listdir(root)):
+        path = os.path.join(root, name)
+        if path == keep or not REPORT_NAME.fullmatch(name):
+            continue
+        if os.path.islink(path):
+            os.unlink(path)
+        elif os.path.isdir(path):
+            shutil.rmtree(path)
+        else:
+            continue
+        n += 1
+    return n
+
+
+def report(spec, show, mo=False, tidy=False):
     first, arch, files = write_report(spec)
+    if tidy:
+        n = clean(os.path.dirname(arch))
+        if n:
+            print(f"vchange: removed {n} old report folder{'' if n == 1 else 's'}", file=sys.stderr)
     if show:
         open_browser(files)
     if mo:
@@ -107,9 +139,10 @@ def report(spec, show, mo=False):
 def cmd_report(args):
     show = take(args, "--open", value=False)
     mo = take(args, "--mo", value=False)
+    tidy = take(args, "--clean", value=False)
     if len(args) > 1:
         return fail("report takes at most one RANGE", 2)
-    return report(args[0] if args else gitio.default_range(), show, mo)
+    return report(args[0] if args else gitio.default_range(), show, mo, tidy)
 
 
 def cmd_open(args):

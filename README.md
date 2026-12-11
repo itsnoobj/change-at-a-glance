@@ -48,6 +48,7 @@ vchange --help
 | The diagram of a range | `vchange diff main...feature` |
 | The diagram and a side-by-side file diff, as files | `vchange report` (add `--open` to open `files.html` in the browser) |
 | `arch.md` in the `mo` Markdown viewer | `vchange report --mo` (`mo` must be on `PATH`) |
+| A new report, and no old report folders | `vchange report --clean` |
 | The side-by-side file diff in the browser | `vchange open` (same as `vchange report --open`) |
 | The diagram in a GitHub PR body | `vchange pr 12` |
 | The diagram in a GitLab MR description | `vchange mr 7` |
@@ -88,6 +89,8 @@ flowchart LR
 - `files.html`: one self-contained page (no CDN, no JavaScript) with a GitHub-style split diff from `git diff -M -U3`. Old is on the left and new is on the right, with line numbers on both sides. A sticky table of contents links each component and file. A file with more than 2,000 diff lines starts collapsed: click its header to show it. If the file diffs are more than 1.5 MB, the page leaves out the biggest ones until the rest fits. A note at the top tells how many. Each file that is left out shows the `git diff` command for it.
 
 vchange adds `.vchange/` to `.git/info/exclude` once, so `git status` stays clean. Two runs on the same range give byte-identical files.
+
+Each new head makes a new folder, and old folders stay. `vchange report --clean` writes the report and then removes the other report folders (names `<base7>...<head7>`) in `.vchange/`. It prints the count on stderr. Without `--clean`, vchange removes nothing. To remove all reports, run `rm -rf .vchange`.
 
 ### Components
 
