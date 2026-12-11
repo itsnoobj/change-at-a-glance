@@ -1,4 +1,5 @@
 """All git subprocess calls of vchange live here."""
+import os
 import re
 import subprocess
 
@@ -25,9 +26,23 @@ def toplevel(cwd=None):
     return git(["rev-parse", "--show-toplevel"], cwd).strip()
 
 
-def git_dir(cwd=None):
-    """The absolute .git folder of the work tree (a place for files git does not track)."""
-    return git(["rev-parse", "--absolute-git-dir"], cwd).strip()
+def sha(rev, cwd=None):
+    """The full commit sha of rev."""
+    return git(["rev-parse", "--verify", f"{rev}^{{commit}}"], cwd).strip()
+
+
+def exclude(pattern, cwd=None):
+    """Add pattern to .git/info/exclude once (git ignores it, nothing to commit)."""
+    path = os.path.join(cwd or os.getcwd(), git(["rev-parse", "--git-path", "info/exclude"], cwd).strip())
+    text = ""
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    if pattern in (line.strip() for line in text.splitlines()):
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(("\n" if text and not text.endswith("\n") else "") + pattern + "\n")
 
 
 def exists(rev, cwd=None):

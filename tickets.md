@@ -68,7 +68,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: arch.md for the E2 range has no file nodes; `hosts` is green, edge cli→hosts is green; renders with mmdc
   - [x] 📘 🟢 **S5.2 Side-by-side file diff page** — parse `git diff -M` hunks; old left, new right; red/green lines; per-file `+N −M` headers grouped by component
     > dod: files.html for the E2 range shows `hosts.py` all green on the right and `to_mermaid.py` with one red and one green line side by side
-  - [ ] 📘 ⚪ **S5.3 `vchange report` writes the folder** — `.vchange/` is git-excluded via `.git/info/exclude`; prints summary + 2 paths
+  - [x] 📘 🟢 **S5.3 `vchange report` writes the folder** — `.vchange/` is git-excluded via `.git/info/exclude`; prints summary + 2 paths
     > dod: running twice gives byte-identical files; `git status` stays clean
   - [ ] 📘 ⚪ **S5.4 Devil's advocate pass on E5** — independent review; findings appended to `docs/review.md`
     > dod: each new finding fixed or answered — blocked by: S5.3

@@ -83,34 +83,76 @@ class Diff(Base):
         self.assertIn("flowchart LR", p.stdout)
 
 
-class Open(Base):
-    def test_no_open(self):
+class Report(Base):
+    def folder(self):
+        sha = lambda r: self.r.git("rev-parse", r).strip()[:7]
+        return self.r.path / ".vchange" / f"{sha('HEAD~3')}...{sha('HEAD')}"
+
+    def test_dod_s5_3(self):  # two files, 3 lines, byte-identical twice, git status clean
         with mock.patch.object(cli, "Popen") as popen:
-            code, out, err = self.run_cli("open", "HEAD~3..HEAD", "--no-open")
+            code, out, err = self.run_cli("report", "HEAD~3...HEAD")
         self.assertEqual(code, 0, err)
-        path = str(self.r.path / ".git" / "vchange.view.html")  # review #17: not in the work tree
+        popen.assert_not_called()
+        first, arch, files = out.splitlines()
+        self.assertTrue(first.startswith("vchange HEAD~3...HEAD: 3 files"), first)
+        self.assertEqual((arch, files), (str(self.folder() / "arch.md"), str(self.folder() / "files.html")))
+        a1, f1 = open(arch, "rb").read(), open(files, "rb").read()
+        md = a1.decode()
+        self.assertTrue(md.startswith(first + "\nLegend: "))
+        self.assertIn("```mermaid\nflowchart LR\n", md)
+        self.assertNotIn("| component", md)  # the file table is only for diff and pr/mr
+        self.assertIn(b'<div class="grid">', f1)
         self.assertEqual(self.r.git("status", "--porcelain"), "")
-        first, second = out.splitlines()  # review #11: line 1 is the summary for every command
-        self.assertTrue(first.startswith("vchange HEAD~3..HEAD: 3 files"), first)
-        self.assertEqual(second, path)
-        self.assertIn('<div class="grid">', open(path).read())
+        self.run_cli("report", "HEAD~3...HEAD")
+        self.assertEqual((open(arch, "rb").read(), open(files, "rb").read()), (a1, f1))
+        exclude = (self.r.path / ".git" / "info" / "exclude").read_text()
+        self.assertEqual(exclude.splitlines().count(".vchange/"), 1)
+
+    def test_exclude_appends_on_new_line(self):
+        ex = self.r.path / ".git" / "info" / "exclude"
+        ex.write_text("*.log")
+        with chdir(self.r.path):
+            cli.gitio.exclude(".vchange/")
+        self.assertEqual(ex.read_text(), "*.log\n.vchange/\n")
+        ex.unlink()
+        ex.parent.rmdir()
+        with chdir(self.r.path):
+            cli.gitio.exclude(".vchange/")
+        self.assertEqual(ex.read_text(), ".vchange/\n")
+
+    def test_open_flag(self):
+        for plat, tool in (("darwin", "open"), ("linux", "xdg-open")):
+            with mock.patch.object(cli, "Popen") as popen, mock.patch.object(sys, "platform", plat), \
+                    mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
+                code, out, _ = self.run_cli("report", "HEAD~3...HEAD", "--open")
+            self.assertEqual(code, 0)
+            _, arch, files = out.splitlines()
+            self.assertEqual([c[0][0] for c in popen.call_args_list], [[tool, files], ["mo", arch]])
+        with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value=None):
+            self.run_cli("report", "HEAD~3...HEAD", "--open")
+        self.assertEqual(popen.call_count, 1)  # no mo: skip it
+        with mock.patch.object(cli, "Popen", side_effect=OSError), \
+                mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
+            self.assertEqual(self.run_cli("report", "HEAD~1..HEAD", "--open")[0], 0)
+
+    def test_open_is_report_open(self):
+        with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value=None):
+            code, out, _ = self.run_cli("open", "HEAD~3...HEAD")
+        self.assertEqual(popen.call_args[0][0][1], out.splitlines()[2])
+        with mock.patch.object(cli, "Popen") as popen:
+            code, out, _ = self.run_cli("open", "HEAD~3...HEAD", "--no-open")
+        self.assertEqual((code, len(out.splitlines())), (0, 3))
         popen.assert_not_called()
 
-    def test_opens_browser(self):
-        for plat, tool in (("darwin", "open"), ("linux", "xdg-open")):
-            with mock.patch.object(cli, "Popen") as popen, mock.patch.object(sys, "platform", plat):
-                code, out, _ = self.run_cli("open", "HEAD~1..HEAD")
-            self.assertEqual(code, 0)
-            self.assertEqual(popen.call_args[0][0], [tool, out.splitlines()[1]])
-        with mock.patch.object(cli, "Popen", side_effect=OSError):
-            self.assertEqual(self.run_cli("open", "HEAD~1..HEAD")[0], 0)
-
-    def test_open_errors(self):
+    def test_errors_and_default(self):
+        self.assertEqual(self.run_cli("report", "a..b", "c..d")[0], 2)
         self.assertEqual(self.run_cli("open", "a..b", "c..d")[0], 2)
+        self.assertEqual(self.run_cli("report", "nope...HEAD")[0], 1)
         self.r.git("checkout", "-q", "-b", "x")
-        with mock.patch.object(cli, "Popen"):
-            code, out, _ = self.run_cli("open", "--no-open")
+        self.r.commit("x", {"n/a.py": "a\n"})
+        code, out, _ = self.run_cli("report")
         self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("vchange main...HEAD: 1 files"))
 
 
 class Edges(unittest.TestCase):
