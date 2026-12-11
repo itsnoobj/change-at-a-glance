@@ -131,5 +131,10 @@ class Fake(unittest.TestCase):
         self.assertIn("HTTP 404", err)
 
 
+class FakeGlab(Fake):
+    TOOL = "glab"
+    CMD = "mr"
+
+
 if __name__ == "__main__":
     unittest.main()

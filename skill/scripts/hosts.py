@@ -1,4 +1,4 @@
-"""PR bodies: the vchange block between markers, and gh calls."""
+"""PR/MR bodies: the vchange block between markers, and gh / glab calls."""
 import json
 import re
 import subprocess
@@ -8,7 +8,7 @@ BLOCK_RE = re.compile(re.escape(START) + r".*?" + re.escape(END), re.S)
 
 
 class HostError(Exception):
-    """gh failed or returned something unexpected."""
+    """gh or glab failed or returned something unexpected."""
 
 
 def block(md):
@@ -63,3 +63,15 @@ class GitHub:
 
     def update(self, n, body):
         run(["gh", "pr", "edit", str(n), "--body-file", "-"], stdin=body)
+
+
+class GitLab:
+    name, kind = "glab", "MR"
+
+    def view(self, n):
+        """(description, target branch, source branch) of MR n."""
+        d = _json(run(["glab", "mr", "view", str(n), "--output", "json"]), "glab")
+        return d.get("description") or "", d["target_branch"], d["source_branch"]
+
+    def update(self, n, body):
+        run(["glab", "mr", "update", str(n), "--description-file", "-"], stdin=body)

@@ -42,7 +42,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: run twice on a PR; one block only, other text kept
   - [x] 📘 🟢 **S2.2 `vchange open` local HTML view** — one HTML file with mermaid.js, opens in the browser
     > dod: `vchange open main..HEAD` opens a page with the colored diagram
-  - [ ] 📘 🟡 **S2.3 GitLab MR support** — same as S2.1 with `glab mr update` — blocked by: S2.1
+  - [x] 📘 🟢 **S2.3 GitLab MR support** — same as S2.1 with `glab mr update` — blocked by: S2.1
     > dod: unit test with a fake `glab` passes
 
 - [ ] 🏔️ ⚪ **E3 Package like the sister project** — skill, install, tests, CI, README

@@ -6,12 +6,14 @@
                            write vchange.view.html (repo root), open it in the browser
   vchange pr N [--range RANGE] [--dry-run]
                            put the diagram in GitHub PR N's body (needs gh)
+  vchange mr N [--range RANGE] [--dry-run]
+                           put the diagram in GitLab MR N's description (needs glab)
   vchange help             show this help
 
 RANGE is base..head or base...head (three dots = from the merge base).
 Default for diff and open: origin/main...HEAD, else main...HEAD.
-Default for pr: <base branch>...<head branch> of the PR (local or origin/).
-pr replace only the block between <!-- vchange:start --> and
+Default for pr/mr: <base branch>...<head branch> of the PR/MR (local or origin/).
+pr/mr replace only the block between <!-- vchange:start --> and
 <!-- vchange:end --> (appended if missing). --dry-run prints the new body.
 Exit codes: 0 ok, 1 git error, 2 bad usage.
 """
@@ -85,7 +87,7 @@ def pick(*revs):
 
 
 def update_body(host, args):
-    """Put the diagram in a PR body (host: hosts.GitHub)."""
+    """Shared code of `vchange pr` and `vchange mr`."""
     spec = take(args, "--range")
     dry = take(args, "--dry-run", value=False)
     if len(args) != 1 or not args[0].isdigit():
@@ -116,7 +118,11 @@ def cmd_pr(args):
     return update_body(hosts.GitHub(), args)
 
 
-COMMANDS = {"diff": cmd_diff, "open": cmd_open, "pr": cmd_pr}
+def cmd_mr(args):
+    return update_body(hosts.GitLab(), args)
+
+
+COMMANDS = {"diff": cmd_diff, "open": cmd_open, "pr": cmd_pr, "mr": cmd_mr}
 
 
 def main(argv=None):
