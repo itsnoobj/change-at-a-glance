@@ -52,7 +52,7 @@ class Render(unittest.TestCase):
         edges = {("a", "c"): "added", ("b", "c"): "removed", ("d", "c"): "unchanged"}
         out = tm.render(model(files, nodes, edges))
         self.assertTrue(out.startswith("flowchart TD\n"))  # S7.1: layers top to bottom
-        self.assertIn("classDef added fill:#d1fae5,stroke:#059669", out)
+        self.assertIn("classDef added fill:#d1fae5,stroke:#059669,color:#111827", out)
         a, b, c, d = map(tm.comp_id, "abcd")
         self.assertIn(f"  {a} --> {c}\n  {b} -.-> {c}\n  {d} --> {c}\n", out)
         self.assertIn("linkStyle 0 stroke:#059669", out)

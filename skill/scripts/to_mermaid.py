@@ -14,10 +14,10 @@ MAX_NAMES = 3  # imported names on one file edge, then +k
 NAME_MAX = 30  # chars of one imported name on a file edge
 MAX_LISTED = 10  # files in the "Not in diagram" line, then +k more
 EDGE_RE = re.compile(r"^  [cf]_\w+ -(?:-|\.-)>(?:\|[^|\n]*\|)? [cf]_\w+$", re.M)
-STYLE = {"added": "fill:#d1fae5,stroke:#059669",
-         "removed": "fill:#fee2e2,stroke:#dc2626",
-         "changed": "fill:#fef3c7,stroke:#d97706",
-         "unchanged": "fill:#f3f4f6,stroke:#9ca3af,color:#6b7280"}
+STYLE = {"added": "fill:#d1fae5,stroke:#059669,color:#111827",
+         "removed": "fill:#fee2e2,stroke:#dc2626,color:#111827",
+         "changed": "fill:#fef3c7,stroke:#d97706,color:#111827",
+         "unchanged": "fill:#f3f4f6,stroke:#9ca3af,color:#4b5563"}
 EDGE = {"added": "stroke:#059669,stroke-width:2px",
         "removed": "stroke:#dc2626,stroke-width:2px",
         "changed": "stroke:#d97706,stroke-width:2px"}
