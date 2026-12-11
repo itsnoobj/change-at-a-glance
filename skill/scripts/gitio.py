@@ -59,39 +59,25 @@ def base_commit(base, head, three_dot=True, cwd=None):
     return git(["merge-base", base, head], cwd).strip()
 
 
-def _unquote(p):
-    """Undo git's C-style quotes around a path ("a\\"b" -> a"b)."""
-    if len(p) >= 2 and p[0] == p[-1] == '"':
-        b = p[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape")
-        return b.encode("latin-1", "replace").decode("utf-8", "replace")
-    return p
-
-
-def split_rename(path):
-    """'a => b' or 'dir/{a => b}/x' -> (old, new). A plain path gives (path, path)."""
-    m = re.fullmatch(r"(.*)\{(.*) => (.*)\}(.*)", path)
-    if m:
-        pre, old, new, post = m.groups()
-        norm = lambda s: re.sub(r"/+", "/", s)  # '{ => sub}' leaves 'a//x'
-        return norm(pre + old + post), norm(pre + new + post)
-    if " => " in path:
-        old, new = path.split(" => ", 1)
-        return old, new
-    return path, path
-
-
 def parse_numstat(text):
-    """Lines of `git diff --numstat -M` -> sorted list of dicts.
+    """Output of `git diff --numstat -z -M` -> sorted list of dicts.
 
     Each dict: path (new path), old (old path), added, deleted (None for binary).
+    With -z, paths are raw (no quotes) and a rename gives old and new as
+    separate fields, so a name like 'a => b' is not read as a rename.
     """
-    out = []
-    for line in text.splitlines():
-        parts = line.split("\t", 2)
+    out, fields, i = [], text.split("\0"), 0
+    while i < len(fields):
+        parts = fields[i].split("\t", 2)
+        i += 1
         if len(parts) != 3:
             continue
         a, d, p = parts
-        old, new = split_rename(_unquote(p))
+        if p:
+            old = new = p
+        else:  # rename: old and new are the next two fields
+            old, new = fields[i:i + 2]
+            i += 2
         binary = a == "-" and d == "-"
         out.append({"path": new, "old": old,
                     "added": None if binary else int(a),
@@ -101,7 +87,7 @@ def parse_numstat(text):
 
 def numstat(base, head, three_dot=True, cwd=None):
     """Changed files from the merge base of base and head to head (also for '..')."""
-    return parse_numstat(git(["diff", "--numstat", "-M", f"{base}...{head}", "--"], cwd))
+    return parse_numstat(git(["diff", "--numstat", "-z", "-M", f"{base}...{head}", "--"], cwd))
 
 
 def ls_tree(rev, cwd=None, kind="blob"):

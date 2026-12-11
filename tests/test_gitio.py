@@ -14,20 +14,16 @@ class Parse(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 gitio.parse_range(bad)
 
-    def test_split_rename(self):
-        self.assertEqual(gitio.split_rename("a.py"), ("a.py", "a.py"))
-        self.assertEqual(gitio.split_rename("a.py => b.py"), ("a.py", "b.py"))
-        self.assertEqual(gitio.split_rename("src/{a => b}/x.py"), ("src/a/x.py", "src/b/x.py"))
-        self.assertEqual(gitio.split_rename("src/{ => sub}/x.py"), ("src/x.py", "src/sub/x.py"))
-        self.assertEqual(gitio.split_rename("{old => new}/x.py"), ("old/x.py", "new/x.py"))
-
-    def test_parse_numstat(self):
-        text = "1\t2\tb.py\n-\t-\timg.png\n3\t0\tsrc/{a => b}/x.py\nnoise\n0\t0\t\"q\\\"t.py\"\n"
+    def test_parse_numstat_z(self):
+        text = ("1\t2\tb.py\0-\t-\timg.png\0" "3\t0\t\0src/a/x.py\0src/b/x.py\0"
+                "0\t0\tq\"t\tab.py\0" "4\t1\tarrow => name.txt\0")
         got = gitio.parse_numstat(text)
-        self.assertEqual([f["path"] for f in got], ['b.py', 'img.png', 'q"t.py', "src/b/x.py"])
-        self.assertEqual(got[1]["added"], None)
-        self.assertEqual(got[3]["old"], "src/a/x.py")
-        self.assertEqual((got[0]["added"], got[0]["deleted"]), (1, 2))
+        self.assertEqual([f["path"] for f in got],
+                         ["arrow => name.txt", "b.py", "img.png", 'q"t\tab.py', "src/b/x.py"])
+        self.assertEqual(got[2]["added"], None)
+        self.assertEqual(got[4]["old"], "src/a/x.py")
+        self.assertEqual(got[0]["old"], "arrow => name.txt")
+        self.assertEqual((got[1]["added"], got[1]["deleted"]), (1, 2))
 
 
 class WithRepo(unittest.TestCase):
@@ -45,6 +41,14 @@ class WithRepo(unittest.TestCase):
         mb = gitio.base_commit("main", "feat", True, self.cwd)
         self.assertEqual(mb, self.r.git("rev-parse", "main").strip())
         self.assertEqual(gitio.base_commit("feat~1", "feat", False, self.cwd), mb)
+
+    def test_odd_names_and_renames(self):  # review #16
+        self.r.commit("odd", {"arrow => name.txt": "d\n", "tab\there.py": "t\n", "é.py": "e\n"},
+                      rename=[("b/y.py", "c/{y}.py")])
+        files = gitio.numstat("feat~1", "feat", True, self.cwd)
+        got = sorted((f["old"], f["path"]) for f in files)
+        self.assertEqual(got, [("arrow => name.txt", "arrow => name.txt"), ("b/y.py", "c/{y}.py"),
+                               ("tab\there.py", "tab\there.py"), ("é.py", "é.py")])
 
     def test_unknown_rev(self):
         with self.assertRaises(gitio.GitError):
