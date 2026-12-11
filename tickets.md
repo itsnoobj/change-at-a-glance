@@ -1,0 +1,61 @@
+# Tickets: visualize-change
+Status: ⚪ todo · 🟡 in progress · 🟢 done · 🔴 blocked
+Level:  🏔️ epic · 📘 story · ▫️ task
+
+- [ ] 🏔️ ⚪ **E0 Decisions** — defaults chosen while the owner is away; change any of them on return
+  > invariant: Python stdlib only · no LLM in the render path · deterministic output for the same base..head
+  - [ ] 📘 ⚪ **S0.1 Output format: Mermaid** — text in PR/MR body, rendered natively by GitHub and GitLab, diffable, ~1 KB per diagram
+    > not: PlantUML (needs Java/server), D2 (no native render in PRs), d3 (custom JS, heavy)
+    > dod: owner agrees or picks another format
+  - [ ] 📘 ⚪ **S0.2 Defaults for the 5 open questions** — GitHub first (gh) · Python + JS/TS imports · component = top folder, override in `arch.map` · local CLI first · MVP = stdout Mermaid
+    > dod: owner agrees or changes a default
+  - [ ] 📘 ⚪ **S0.3 Previous state = rebuild from base commit** — no snapshot storage; read files with `git show base:path`
+    > dod: owner agrees
+
+- [ ] 🏔️ ⚪ **E1 Change diagram from base..head** — `vchange diff base..head` prints a color-coded Mermaid diagram
+  > scope: files, components, import edges, graph diff, ticket IDs · not: PR upload (E2)
+  > invariant: same input gives byte-identical output
+  > dod: run on a real repo range; the Mermaid renders in `mo` with green/red/yellow nodes and `+N −M`
+  - [ ] 📘 ⚪ **S1.1 Files grouped by component with +N −M** — numstat → subgraph per top folder, one node per file
+    > dod: `vchange diff HEAD~3..HEAD` in a test repo prints valid Mermaid; each changed file shows `+N −M` under its folder
+    - [ ] ▫️ ⚪ T1.1.1 git numstat reader (handles renames, binary `-`)
+    - [ ] ▫️ ⚪ T1.1.2 path → component (top folder; root files → `(root)`)
+    - [ ] ▫️ ⚪ T1.1.3 Mermaid renderer with stable sort and safe IDs
+  - [ ] 📘 ⚪ **S1.2 Architecture edges from imports at a revision** — component → component edges from Python `ast` and JS/TS import regex
+    > dod: test repo with `a/` importing `b/` shows edge `a --> b`
+    - [ ] ▫️ ⚪ T1.2.1 list files and read content at a rev (`git ls-tree`, `git cat-file --batch`)
+    - [ ] ▫️ ⚪ T1.2.2 Python import resolver (ast, relative imports)
+    - [ ] ▫️ ⚪ T1.2.3 JS/TS import resolver (regex, relative paths, index files)
+  - [ ] 📘 ⚪ **S1.3 Graph diff with colors** — added green, removed red, changed yellow, unchanged grey — blocked by: S1.2
+    > dod: adding a component and a new import edge shows a green node and a green edge; deleting one shows red
+    - [ ] ▫️ ⚪ T1.3.1 diff two graphs (nodes + edges)
+    - [ ] ▫️ ⚪ T1.3.2 classDef + linkStyle colors, legend
+  - [ ] 📘 ⚪ **S1.4 Component mapping in `arch.map`** — `component: glob, glob` lines override the top-folder default
+    > dod: a test with `arch.map` groups `src/api/**` as `api` in the diagram
+  - [ ] 📘 ⚪ **S1.5 Ticket IDs on the diagram** — read `S1.2` / `T1.2.3` from branch name and commit messages
+    > dod: commit message "T1.1.1 add reader" shows `T1.1.1` in the summary line
+
+- [ ] 🏔️ ⚪ **E2 Put it where it is seen** — diagram in the PR body and in a local HTML page
+  > invariant: the tool replaces only its own block between markers; the rest of the PR body stays unchanged
+  > dod: a real GitHub PR body shows the rendered diagram
+  - [ ] 📘 ⚪ **S2.1 `vchange pr <N>` updates a GitHub PR body** — via `gh pr view/edit`, between `<!-- vchange:start/end -->` — blocked by: S1.3
+    > dod: run twice on a PR; one block only, other text kept
+  - [ ] 📘 ⚪ **S2.2 `vchange open` local HTML view** — one HTML file with mermaid.js, opens in the browser
+    > dod: `vchange open main..HEAD` opens a page with the colored diagram
+  - [ ] 📘 ⚪ **S2.3 GitLab MR support** — same as S2.1 with `glab mr update` — blocked by: S2.1
+    > dod: unit test with a fake `glab` passes
+
+- [ ] 🏔️ ⚪ **E3 Package like the sister project** — skill, install, tests, CI, README
+  > invariant: copy tickets-at-a-glance layout (`skill/SKILL.md`, `skill/scripts/`, `install.sh`, `tests/`)
+  > dod: `install.sh` puts `vchange` on PATH; tests ≥ 90% line coverage; CI on Python 3.10 and 3.13
+  - [ ] 📘 ⚪ **S3.1 Skill + install.sh** — agent reads only a 1-line summary
+    > dod: `./install.sh` then `vchange --help` works; `--uninstall` removes it
+  - [ ] 📘 ⚪ **S3.2 Tests and CI** — one test file per script, coverage ≥ 90%
+    > dod: `python3 -m unittest` green; coverage report ≥ 90%
+  - [ ] 📘 ⚪ **S3.3 Layered README with a real screenshot** — 10 s → 1 min → 5 min
+    > dod: README shows a PNG of a rendered change diagram
+
+- [ ] 🏔️ ⚪ **E4 Devil's advocate review** — an independent agent attacks the design and the code; fix what is real
+  > dod: findings listed in `docs/review.md`; each one fixed or answered
+  - [ ] 📘 ⚪ **S4.1 Review and fix** — correctness, token cost, determinism, big-repo speed — blocked by: S1.3
+    > dod: `docs/review.md` exists with a status per finding
