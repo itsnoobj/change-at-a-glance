@@ -264,6 +264,13 @@ class Doc(unittest.TestCase):  # review #41: the purpose line of a file node
         self.assertEqual(graph.parse_file("a.py", b"import b\n")[0], graph.raw_imports("a.py", b"import b\n"))
 
 class TestFiles(unittest.TestCase):
+    def test_py_comment_when_no_docstring(self):  # S9.3: docstring or comment line
+        self.assertEqual(graph.parse_file("a.py", b"#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n#\n# Does X.\nimport os\n")[1],
+                         "Does X.")
+        self.assertEqual(graph.parse_file("a.py", b"import os\n# late comment\n")[1], "")
+        self.assertEqual(graph.parse_file("a.py", b"# only\n")[1], "only")
+        self.assertEqual(graph.parse_file("a.py", b"#\n")[1], "")
+
     def test_is_test(self):
         for p in ("tests/x.py", "a/test/y.js", "src/__tests__/z.ts", "a/test_m.py", "m_test.py",
                   "w/a.test.tsx", "w/b.spec.js"):

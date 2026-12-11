@@ -129,6 +129,29 @@ def parse_archmap(text):
     return parse_model(text)["rules"]
 
 
+HIDDEN_TYPES = ("tests", "docs")  # component types that are not a box in the C4 diagram
+
+
+def is_hidden(model, c):
+    """A component of type Tests or Docs (the part before ':', any case)."""
+    t = model["components"].get(c, {}).get("type", "")
+    return t.split(":")[0].strip().lower() in HIDDEN_TYPES
+
+
+def drift(model, paths, edges, comp):
+    """Where the model and the repo do not agree.
+
+    paths: the tracked files; edges: {(a, b): n} component import edges;
+    comp: path -> component. Returns {"unmapped": files that no glob of
+    arch.map matches, "unlabelled": import edges with no 'edge' line (an
+    edge of a Tests or Docs component does not count)}, both sorted.
+    """
+    unmapped = sorted(p for p in paths if not any(rx.fullmatch(p) for _, rx in model["rules"]))
+    unlabelled = sorted(e for e in edges if e not in model["edges"]
+                        and not any(is_hidden(model, c) for c in e))
+    return {"unmapped": unmapped, "unlabelled": unlabelled}
+
+
 def mapper(rules):
     """path -> component: the first matching rule, else the top folder."""
     def comp(path):
@@ -256,6 +279,21 @@ def js_doc(text):
     return "\n".join(l.rstrip("*/").strip() for l in lines if l and not DOC_SKIP.match(l))
 
 
+PY_SKIP = re.compile(r"#!|#.*(?:coding[:=]|noqa|type:|pylint|pragma)")
+
+
+def py_comment(data):
+    """The text of the first comment line at the top of a Python file (no
+    shebang, coding or lint line), or ''."""
+    for line in data.decode("utf-8", "replace").splitlines():
+        line = line.strip()
+        if not line.startswith("#"):
+            return ""
+        if not PY_SKIP.match(line) and line.lstrip("#").strip():
+            return line.lstrip("#").strip()
+    return ""
+
+
 def parse_file(path, data):
     """(imports, purpose line) of one file. The purpose line is the first line
     of the module docstring (Python) or of the top comment (JS/TS), or ''.
@@ -269,7 +307,7 @@ def parse_file(path, data):
         tree = ast.parse(data.decode("utf-8", "replace"))
     except (SyntaxError, ValueError):
         return [], ""
-    return tree_imports(tree), doc_line(ast.get_docstring(tree))
+    return tree_imports(tree), doc_line(ast.get_docstring(tree) or py_comment(data))
 
 
 def raw_imports(path, data):

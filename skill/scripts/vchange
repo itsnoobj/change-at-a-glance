@@ -23,6 +23,12 @@
                            put the diagrams and file table in GitHub PR N's body (needs gh)
   vchange mr N [--range RANGE] [--dry-run]
                            same for GitLab MR N's description (needs glab)
+  vchange model --check    exit 1 if the arch.map model has drift: files that no
+                           glob matches, import edges with no 'edge' line (for CI)
+  vchange model --context  print a compact dump (folders, purpose line of each
+                           source file, component import edges with the imported
+                           names, the model lines, the drift) for an agent that
+                           writes or updates the model. No file contents
   vchange help             show this help
 
 RANGE is base...head: the change from the merge base of base and head to head.
@@ -52,6 +58,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import change  # noqa: E402
 import gitio  # noqa: E402
 import hosts  # noqa: E402
+import model_ctx  # noqa: E402
 import to_history  # noqa: E402
 import to_mermaid  # noqa: E402
 
@@ -232,6 +239,18 @@ def update_body(host, args):
     return 0
 
 
+def cmd_model(args):
+    flags = [a for a in args if a in ("--check", "--context")]
+    if len(flags) != 1 or len(args) != 1:
+        return fail("usage: vchange model --check | --context", 2)
+    if flags[0] == "--context":
+        sys.stdout.write(model_ctx.context())
+        return 0
+    code, text = model_ctx.check()
+    sys.stdout.write(text)
+    return code
+
+
 def cmd_pr(args):
     return update_body(hosts.GitHub(), args)
 
@@ -240,7 +259,8 @@ def cmd_mr(args):
     return update_body(hosts.GitLab(), args)
 
 
-COMMANDS = {"diff": cmd_diff, "history": cmd_history, "report": cmd_report, "open": cmd_open, "pr": cmd_pr, "mr": cmd_mr}
+COMMANDS = {"diff": cmd_diff, "history": cmd_history, "report": cmd_report, "open": cmd_open, "pr": cmd_pr, "mr": cmd_mr,
+            "model": cmd_model}
 
 
 def main(argv=None):

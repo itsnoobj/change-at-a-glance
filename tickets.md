@@ -116,7 +116,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: parser test for every line type; this repo's arch.map has the model
   - [x] 📘 🟢 **S9.2 C4-style render with change overlay** — component box = name, [type], description, +N −M; edge labels from the model; NEW/removed marks
     > dod: S2.1 diagram renders with mmdc in light and dark; matches the mockup
-  - [ ] 📘 ⚪ **S9.3 Drift warnings + `vchange model --context`** — summary says `model: N unmapped files · M edges without a label`; `--context` prints a compact dump (≤ 2k tokens) for an agent to write or update the model
+  - [x] 📘 🟢 **S9.3 Drift warnings + `vchange model --context`** — summary says `model: N unmapped files · M edges without a label`; `--context` prints a compact dump (≤ 2k tokens) for an agent to write or update the model
     > dod: a new folder in a test repo gives the warning; `--context` output on this repo is under 8,000 chars
   - [ ] 📘 ⚪ **S9.4 PR body: summary + C4 diagram + file flow in details, no file table** — skill tells the agent when to update the model
     > dod: `vchange pr 1` updates PR #1; the body has no `| component | file |` table

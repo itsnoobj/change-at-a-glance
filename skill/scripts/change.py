@@ -139,11 +139,14 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
     flow = graph.file_diff(graphs["base"]["files"], graphs["head"]["files"],
                            {f["path"] for f in files}, {f["old"]: f["path"] for f in files if f["old"] != f["path"]},
                            {f["path"] for f in files if f["status"] == "removed"})
+    drift = None
+    if model["components"]:  # an empty change has no graph: only the unmapped files
+        drift = graph.drift(model, list(trees["head"] or cache.tree(head)), graphs["head"]["edges"], comp)
     known = known_ids(head, cwd)
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd), known=known)
     return {"range": label or spec, "base": base, "head": head, "files": files, "components": comps, "tickets": tickets,
-            "model": model if model["components"] else None,
+            "model": model if model["components"] else None, "drift": drift,
             "diff": graph.diff(graphs["base"], graphs["head"], changed),
             "flow": {"edges": flow, "comp": {p: comp(p) for e in flow for p in e},
                      "doc": {p: cache.doc(p, (head, base_rev)) for e in flow for p in e}}}
@@ -188,9 +191,17 @@ def summary(ch):
              f" · edges +{count(d['edges'], 'added')} \u2212{count(d['edges'], 'removed')}")
     if ch.get("reduced"):
         first += " · " + ch["reduced"]
+    d = ch.get("drift")
+    if d and (d["unmapped"] or d["unlabelled"]):
+        first += " · " + drift_text(d)
     if ch.get("tickets"):
         first += " · Tickets: " + ", ".join(ch["tickets"])
     return [first, LEGEND]
+
+
+def drift_text(d):
+    """'model: N unmapped files · M edges without a label'."""
+    return f"model: {len(d['unmapped'])} unmapped files · {len(d['unlabelled'])} edges without a label"
 
 
 LEGEND = ("Legend: green = added · red = removed · yellow = changed · grey = unchanged"

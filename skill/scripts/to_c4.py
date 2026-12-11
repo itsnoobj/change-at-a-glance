@@ -5,9 +5,9 @@ Arrows: the import edges of the change, labelled from the model, plus the
 model edges to people and externals (imports cannot see them).
 """
 import change
+import graph
 import to_mermaid as tm
 
-HIDDEN = ("tests", "docs")  # component types that are a line under the diagram, not a box
 STYLE = {"person": "fill:#1e3a5f,stroke:#0b1f33,color:#ffffff",
          "ext": "fill:#6b7280,stroke:#374151,color:#ffffff",
          "added": "fill:#d1fae5,stroke:#059669,stroke-width:3px,color:#111827",
@@ -28,12 +28,6 @@ def has_model(ch):
     return bool(ch.get("model") and ch["model"]["components"])
 
 
-def is_hidden(model, c):
-    """A Tests or Docs component: a line under the diagram, not a box."""
-    t = model["components"].get(c, {}).get("type", "")
-    return t.split(":")[0].strip().lower() in HIDDEN
-
-
 def esc(text):
     """Text for inside a quoted Mermaid label (HTML tags are added around it)."""
     return tm.label(text)[1:-1]
@@ -49,7 +43,7 @@ def view(ch, hide_grey=False, keep=None):
     Order: the model's edge lines, then the other edges sorted.
     """
     model = ch["model"]
-    nodes = {c: s for c, s in ch["diff"]["nodes"].items() if not is_hidden(model, c)}
+    nodes = {c: s for c, s in ch["diff"]["nodes"].items() if not graph.is_hidden(model, c)}
     if hide_grey:
         nodes = {c: s for c, s in nodes.items() if s != "unchanged"}
     if keep is not None:
@@ -164,6 +158,6 @@ def markdown(ch, text):
     nodes, _, _ = view(ch, *ch.get("view", (False, None)))
     out = [KEY, "```mermaid\n" + text + "```"] if nodes else ["No changed component in the architecture model."]
     hidden = [(model["components"][c]["name"], ch["components"].get(c, []))
-              for c in model["components"] if is_hidden(model, c)]
+              for c in model["components"] if graph.is_hidden(model, c)]
     note = tm.not_shown(hidden, why="tests, docs")
     return "\n\n".join(out + ([note] if note else [])) + "\n"

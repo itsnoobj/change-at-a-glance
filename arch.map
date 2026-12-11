@@ -2,7 +2,7 @@
 # Lines: system | person | external | component ID | name | type | globs | responsibility | edge A -> B | label
 system vchange | vchange
 person dev | Developer / coding agent | Person
-component cli | CLI · vchange | Component: Python | skill/scripts/vchange | Parses commands, runs the pipeline
+component cli | CLI · vchange | Component: Python | skill/scripts/vchange, skill/scripts/model_ctx.py | Parses commands, runs the pipeline
 component model | Change model | Component | skill/scripts/change.py, skill/scripts/graph.py, skill/scripts/history.py | Collects base→head into one data object
 component render | Renderers | Component | skill/scripts/to_*.py | Writes Mermaid + file table
 component hosts | PR/MR publisher | Component | skill/scripts/hosts.py | Puts the diagram block in the PR body
