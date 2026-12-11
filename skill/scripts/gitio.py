@@ -1,0 +1,103 @@
+"""All git subprocess calls of vchange live here."""
+import re
+import subprocess
+
+
+class GitError(Exception):
+    """A git command failed or a revision is not known."""
+
+
+def git(args, cwd=None):
+    """Run git with args; return stdout as text. Raise GitError on failure."""
+    try:
+        p = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=cwd,
+                           capture_output=True)
+    except OSError as e:
+        raise GitError(f"cannot run git: {e}") from None
+    if p.returncode != 0:
+        msg = p.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise GitError(msg[0] if msg else f"git {' '.join(args)} failed")
+    return p.stdout.decode("utf-8", "replace")
+
+
+def toplevel(cwd=None):
+    """The root folder of the git work tree."""
+    return git(["rev-parse", "--show-toplevel"], cwd).strip()
+
+
+def exists(rev, cwd=None):
+    """True if rev names a commit."""
+    try:
+        git(["rev-parse", "--verify", "-q", f"{rev}^{{commit}}"], cwd)
+        return True
+    except GitError:
+        return False
+
+
+def default_range(cwd=None):
+    """origin/main...HEAD if origin/main exists, else main...HEAD."""
+    return "origin/main...HEAD" if exists("origin/main", cwd) else "main...HEAD"
+
+
+def parse_range(spec):
+    """'a..b' or 'a...b' -> (base, head, three_dot). Raise ValueError if not a range."""
+    m = re.fullmatch(r"(.+?)(\.\.\.?)(.+)", spec or "")
+    if not m or m.group(1).endswith(".") or m.group(3).startswith("."):
+        raise ValueError(f"not a range: {spec!r} (use base..head or base...head)")
+    return m.group(1), m.group(3), m.group(2) == "..."
+
+
+def base_commit(base, head, three_dot, cwd=None):
+    """The commit that the change starts from: the merge base for '...', else base."""
+    for r in (base, head):
+        if not exists(r, cwd):
+            raise GitError(f"unknown revision: {r}")
+    if three_dot:
+        return git(["merge-base", base, head], cwd).strip()
+    return git(["rev-parse", f"{base}^{{commit}}"], cwd).strip()
+
+
+def _unquote(p):
+    """Undo git's C-style quotes around a path ("a\\"b" -> a"b)."""
+    if len(p) >= 2 and p[0] == p[-1] == '"':
+        b = p[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape")
+        return b.encode("latin-1", "replace").decode("utf-8", "replace")
+    return p
+
+
+def split_rename(path):
+    """'a => b' or 'dir/{a => b}/x' -> (old, new). A plain path gives (path, path)."""
+    m = re.fullmatch(r"(.*)\{(.*) => (.*)\}(.*)", path)
+    if m:
+        pre, old, new, post = m.groups()
+        norm = lambda s: re.sub(r"/+", "/", s)  # '{ => sub}' leaves 'a//x'
+        return norm(pre + old + post), norm(pre + new + post)
+    if " => " in path:
+        old, new = path.split(" => ", 1)
+        return old, new
+    return path, path
+
+
+def parse_numstat(text):
+    """Lines of `git diff --numstat -M` -> sorted list of dicts.
+
+    Each dict: path (new path), old (old path), added, deleted (None for binary).
+    """
+    out = []
+    for line in text.splitlines():
+        parts = line.split("\t", 2)
+        if len(parts) != 3:
+            continue
+        a, d, p = parts
+        old, new = split_rename(_unquote(p))
+        binary = a == "-" and d == "-"
+        out.append({"path": new, "old": old,
+                    "added": None if binary else int(a),
+                    "deleted": None if binary else int(d)})
+    return sorted(out, key=lambda f: (f["path"], f["old"]))
+
+
+def numstat(base, head, three_dot, cwd=None):
+    """Changed files between base and head (merge base for three_dot)."""
+    sep = "..." if three_dot else ".."
+    return parse_numstat(git(["diff", "--numstat", "-M", f"{base}{sep}{head}", "--"], cwd))

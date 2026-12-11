@@ -1,0 +1,12 @@
+[run]
+source = skill/scripts
+include =
+    skill/scripts/*.py
+    skill/scripts/vchange
+
+[report]
+show_missing = true
+fail_under = 90
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:

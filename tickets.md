@@ -12,16 +12,16 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   - [ ] 📘 ⚪ **S0.3 Previous state = rebuild from base commit** — no snapshot storage; read files with `git show base:path`
     > dod: owner agrees
 
-- [ ] 🏔️ ⚪ **E1 Change diagram from base..head** — `vchange diff base..head` prints a color-coded Mermaid diagram
+- [ ] 🏔️ 🟡 **E1 Change diagram from base..head** — `vchange diff base..head` prints a color-coded Mermaid diagram
   > scope: files, components, import edges, graph diff, ticket IDs · not: PR upload (E2)
   > invariant: same input gives byte-identical output
   > dod: run on a real repo range; the Mermaid renders in `mo` with green/red/yellow nodes and `+N −M`
-  - [ ] 📘 ⚪ **S1.1 Files grouped by component with +N −M** — numstat → subgraph per top folder, one node per file
+  - [x] 📘 🟢 **S1.1 Files grouped by component with +N −M** — numstat → subgraph per top folder, one node per file
     > dod: `vchange diff HEAD~3..HEAD` in a test repo prints valid Mermaid; each changed file shows `+N −M` under its folder
-    - [ ] ▫️ ⚪ T1.1.1 git numstat reader (handles renames, binary `-`)
-    - [ ] ▫️ ⚪ T1.1.2 path → component (top folder; root files → `(root)`)
-    - [ ] ▫️ ⚪ T1.1.3 Mermaid renderer with stable sort and safe IDs
-  - [ ] 📘 ⚪ **S1.2 Architecture edges from imports at a revision** — component → component edges from Python `ast` and JS/TS import regex
+    - [x] ▫️ 🟢 T1.1.1 git numstat reader (handles renames, binary `-`)
+    - [x] ▫️ 🟢 T1.1.2 path → component (top folder; root files → `(root)`)
+    - [x] ▫️ 🟢 T1.1.3 Mermaid renderer with stable sort and safe IDs
+  - [ ] 📘 🟡 **S1.2 Architecture edges from imports at a revision** — component → component edges from Python `ast` and JS/TS import regex
     > dod: test repo with `a/` importing `b/` shows edge `a --> b`
     - [ ] ▫️ ⚪ T1.2.1 list files and read content at a rev (`git ls-tree`, `git cat-file --batch`)
     - [ ] ▫️ ⚪ T1.2.2 Python import resolver (ast, relative imports)
