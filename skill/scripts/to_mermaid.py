@@ -217,6 +217,20 @@ def flow_view(ch, cap=MAX_FILES, edge_cap=MAX_FLOW_EDGES):
     return nodes, edges, [n for n in notes if n]
 
 
+def short_names(paths):
+    """{path: the shortest path suffix (whole folders) that no other path ends with}."""
+    paths = list(paths)
+    out = {}
+    for p in paths:
+        parts = p.split("/")
+        for k in range(1, len(parts) + 1):
+            s = "/".join(parts[-k:])
+            if not any(q != p and (q == s or q.endswith("/" + s)) for q in paths):
+                break
+        out[p] = s
+    return out
+
+
 def render_flow(ch, nodes, edges):
     """Mermaid text (no fence) of the file flow: files grouped by component,
     import edges labelled with the imported names."""
@@ -225,11 +239,12 @@ def render_flow(ch, nodes, edges):
     groups, classes = {}, {k: [] for k in STYLE}
     for p, f in nodes.items():
         groups.setdefault(f["component"] if f else comp.get(p, graph.component(p)), []).append(p)
+    short = short_names(nodes)
     for name in sorted(groups):
         out.append(f"  subgraph {node_id('s_', name)}[{group_label(name)}]")
         for p in sorted(groups[name]):
             f = nodes[p]
-            text = p.rsplit("/", 1)[-1] + (f" {change.fmt_lines(f)}" if f else "")
+            text = short[p] + (f" {change.fmt_lines(f)}" if f else "")
             out.append(f"    {node_id('f_', p)}[{label(text)}]")
             classes[f["status"] if f else "unchanged"].append(node_id("f_", p))
         out.append("  end")

@@ -163,6 +163,16 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertLessEqual(len(shown), tm.MAX_FLOW_EDGES)
         self.assertTrue(notes[0].startswith("Not shown: "))
 
+    def test_same_file_names(self):  # review #34: three __init__.py in one component
+        edges = {("api/main.py", f"api/{d}/__init__.py"): ("added", ("X",)) for d in ("users", "orders")}
+        edges["api/main.py", "api/x/users/__init__.py"] = ("added", ("X",))
+        m = flow_model([f("api/main.py")], edges)
+        out = tm.render_flow(m, *tm.flow_view(m)[:2])
+        for text in ("main.py +1 −0", "orders/__init__.py", "api/users/__init__.py", "x/users/__init__.py"):
+            self.assertIn(f'["{text}"]', out)
+        self.assertEqual(tm.short_names(["a/x.py", "b/a/x.py", "c"]),
+                         {"a/x.py": "a/x.py", "b/a/x.py": "b/a/x.py", "c": "c"})
+
     def test_names_text(self):
         self.assertEqual(tm.names_text(("a",)), "a")
         self.assertEqual(tm.names_text(("a", "b", "c")), "a, b, c")
