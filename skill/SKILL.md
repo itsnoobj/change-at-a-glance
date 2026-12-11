@@ -1,6 +1,6 @@
 ---
 name: vchange
-description: Make a color-coded Mermaid diagram of a git change (one node per component with +N −M, import edges, ticket IDs) with a file table, using the `vchange` CLI (no LLM). It also writes a history page with one diagram and file table per story, and puts the diagram in a GitHub PR or GitLab MR description. Use when the user asks to visualize, diagram, or summarize a diff, branch, commit range, PR, or MR, asks how the architecture changed story by story, or asks to add a change diagram to a PR/MR.
+description: Make color-coded Mermaid diagrams of a git change (a component diagram with import counts, and a file flow diagram of the changed files linked by their imports, with ticket IDs) with a file table, using the `vchange` CLI (no LLM). It also writes a history page with one diagram and file table per story, and puts the diagram in a GitHub PR or GitLab MR description. Use when the user asks to visualize, diagram, or summarize a diff, branch, commit range, PR, or MR, asks how the architecture changed story by story, or asks to add a change diagram to a PR/MR.
 ---
 
 # vchange
@@ -24,8 +24,8 @@ The diagram is made by a script from git. Do not read the diagram text. Line 1 o
 
 - Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master` as base.
 - `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
-- `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, component diagram, file table) in the repo root. There is no line-level diff. `.vchange/` goes in `.git/info/exclude`. Old report folders stay until `vchange report --clean`.
-- `vchange history` writes `.vchange/history.md`: one section per change (consecutive first-parent commits with the same leading ticket ID; a commit with no ID is its own change). Each section compares the change with the change before it: diagram and file table.
+- `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, `### Components`, `### File flow`, `### Files`) in the repo root. There is no line-level diff. `.vchange/` goes in `.git/info/exclude`. Old report folders stay until `vchange report --clean`.
+- `vchange history` writes `.vchange/history.md`: one section per change (consecutive first-parent commits with the same leading ticket ID; a commit with no ID is its own change). Each section compares the change with the change before it: component diagram, file flow and file table.
 - The file table under each diagram: biggest files first, max 50 rows.
 - Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · Tickets: S1.2, T1.2.3`.
 - Exit 1 = git, gh, or glab error. Exit 2 = bad usage. The error is one line on stderr.
@@ -40,4 +40,8 @@ api: src/api/**
 core: src/core/**, lib/*.py
 ```
 
-Each diagram node is `name · N files +A −D`. There are no file nodes. Import edges come from Python (`ast`) and JS/TS relative imports. Colors: green added, red removed, yellow changed, grey unchanged.
+Component diagram (`flowchart TD`): each node is `name · N files +A −D`; an edge label is the count of file imports (`2→3` if it changed). A component with no edge is named in the line `Not in diagram (no imports): …` under it.
+
+File flow diagram (`flowchart TD`): the changed files and their direct import neighbours (grey), one subgraph per component; an edge label is the imported names (max 3, then `+k`). Test files are left out and counted in `Tests changed: …`. Max 40 file nodes (the biggest changed files stay). If the two diagrams are too big, the file flow is dropped first.
+
+Import edges come from Python (`ast`) and JS/TS relative imports. Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged.

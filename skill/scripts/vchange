@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""vchange: a color-coded Mermaid diagram of a git change, plus a file table. No LLM.
+"""vchange: color-coded Mermaid diagrams of a git change, plus a file table. No LLM.
 
-  vchange diff [RANGE]     print summary + component diagram + file table to stdout
+  vchange diff [RANGE]     print summary + component diagram + file flow + file table
   vchange report [RANGE] [--mo] [--clean]
                            write .vchange/<base7>...<head7>/arch.md (summary, legend,
-                           component diagram, file table) in the repo root;
+                           component diagram, file flow, file table) in the repo root;
                            --mo opens arch.md in mo (detached, no stdin);
                            --clean also removes the other report folders in
                            .vchange/ (only names <base7>...<head7>); without it,
@@ -17,10 +17,10 @@
                            (first-parent commits; consecutive commits with the
                            same leading ticket ID are one change, --by commit:
                            one per commit). Each section compares the change
-                           with the change before it: diagram + file table.
+                           with the change before it: both diagrams + file table.
                            --mo opens history.md in mo
   vchange pr N [--range RANGE] [--dry-run]
-                           put the diagram and file table in GitHub PR N's body (needs gh)
+                           put the diagrams and file table in GitHub PR N's body (needs gh)
   vchange mr N [--range RANGE] [--dry-run]
                            same for GitLab MR N's description (needs glab)
   vchange help             show this help
@@ -31,8 +31,10 @@ Default for diff, report, open and history: <first of origin/HEAD,
 origin/main, main, origin/master, master>...HEAD. An empty side of a range is HEAD.
 Default for pr/mr: the base and head commits of the PR/MR (fetched from origin
 if missing), shown as <base branch>...<head branch>.
-The diagram has one node per component: name · N files +A -D. The file table
-under it has max 50 rows. report and history add .vchange/ to
+The component diagram has one node per component: name · N files +A -D, and
+edges labelled with the count of file imports. The file flow diagram shows the
+changed files and their import neighbours, edges labelled with the imported
+names. The file table under them has max 50 rows. report and history add .vchange/ to
 .git/info/exclude once.
 pr/mr replace only the block between <!-- vchange:start --> and
 <!-- vchange:end --> (appended if missing). --dry-run prints the new body.
@@ -98,7 +100,7 @@ def write(folder, fname, text):
 
 
 def write_report(spec):
-    """Write arch.md (summary, legend, diagram, file table) for spec; return (summary line, path)."""
+    """Write arch.md (summary, legend, diagrams, file table) for spec; return (summary line, path)."""
     ch = change.collect(spec)
     arch = to_mermaid.markdown(ch, files=True)  # first: it sets the "reduced" note of the summary
     name = f"{gitio.sha(ch['base'])[:7]}...{gitio.sha(ch['head'])[:7]}"

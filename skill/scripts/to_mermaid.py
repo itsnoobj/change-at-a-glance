@@ -216,7 +216,7 @@ def render_flow(ch, nodes, edges):
     for p, f in nodes.items():
         groups.setdefault(f["component"] if f else comp.get(p, graph.component(p)), []).append(p)
     for name in sorted(groups):
-        out.append(f"  subgraph {node_id('s_', name)}[{label(name)}]")
+        out.append(f"  subgraph {node_id('s_', name)}[{group_label(name)}]")
         for p in sorted(groups[name]):
             f = nodes[p]
             text = p.rsplit("/", 1)[-1] + (f" {change.fmt_lines(f)}" if f else "")
@@ -232,6 +232,12 @@ def render_flow(ch, nodes, edges):
     out += [f"  class {','.join(ids)} {k}" for k, ids in classes.items() if ids]
     out += [f"  style {node_id('s_', name)} {GROUP}" for name in sorted(groups)]
     return "\n".join(out) + "\n"
+
+
+def group_label(name):
+    """The title of a component subgraph. Mermaid centers it, and an arrow into a
+    centered node goes through it: trailing no-break spaces move the text left."""
+    return label(name)[:-1] + "#160;" * min(2 * len(name) + 8, 60) + '"'
 
 
 def flow_md(ch, cap=MAX_FILES):
@@ -280,9 +286,28 @@ def table(ch, cap=MAX_ROWS):
     return "\n".join(out) + "\n"
 
 
-def markdown(ch, budget=BUDGET, files=False):
-    """Summary lines, then the diagram in a ```mermaid fence; files: then the file table."""
-    text = fit(ch, budget)
-    out = "\n".join(change.summary(ch)) + "\n\n" + components_md(ch, text)
+def sections(ch, budget=BUDGET, files=True):
+    """### Components, ### File flow and (files) ### Files, as Markdown.
+
+    The two diagrams together get at most budget chars: if they are larger,
+    the file flow diagram is dropped. Call it before change.summary(): it
+    sets the ch["reduced"] note of the summary line.
+    """
+    comp = components_md(ch, fit(ch, budget))
+    flow = flow_md(ch)
+    if len(comp) + len(flow) > budget:
+        flow = (f"Not shown: the two diagrams are larger than {budget:,} chars."
+                " The component diagram stays.\n")
+        ch["reduced"] = (ch["reduced"] + ", " if ch["reduced"] else
+                         f"reduced to fit {budget:,} chars: ") + "file flow diagram dropped"
+    out = ["### Components", "", comp, "### File flow", "", flow]
     rows = table(ch) if files else ""
-    return out + ("\n" + rows if rows else "")
+    if rows:
+        out += ["### Files", "", rows]
+    return "\n".join(out)
+
+
+def markdown(ch, budget=BUDGET, files=False):
+    """Summary lines, then sections(): component diagram, file flow, file table (files)."""
+    body = sections(ch, budget, files)
+    return "\n".join(change.summary(ch)) + "\n\n" + body

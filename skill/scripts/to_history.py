@@ -1,7 +1,8 @@
 """Render the history of a range as one Markdown page: one section per change.
 
 Each section compares the change's last commit with the previous change's
-last commit: a component diagram (Mermaid) and the file table. No code diff.
+last commit: a component diagram, a file flow diagram (Mermaid) and the file
+table. No code diff.
 """
 import unicodedata
 
@@ -29,15 +30,15 @@ def count(xs, status):
 
 
 def section(c, prev, ch):
-    """Markdown of one change: heading, compared-to line, summary, diagram, file table."""
-    text = to_mermaid.fit(ch)  # first: it sets the "reduced" note of the summary
+    """Markdown of one change: heading, compared-to line, summary, then
+    component diagram, file flow and file table (to_mermaid.sections)."""
+    body = to_mermaid.sections(ch)  # first: it sets the "reduced" note of the summary
     n = len(c["commits"])
     out = [f"## {to_mermaid.md_cell(c['title'])}", "",
            f"compared to: {to_mermaid.md_cell(prev)} ({c['from'][:7]}) → {c['to'][:7]}"
            f" · {n} commit{'' if n == 1 else 's'}", "",
-           change.summary(ch)[0], "", to_mermaid.components_md(ch, text)]
-    rows = to_mermaid.table(ch)
-    return "\n".join(out) + ("\n" + rows if rows else "")
+           change.summary(ch)[0], "", body]
+    return "\n".join(out)
 
 
 def render(spec, by="ticket", cwd=None):

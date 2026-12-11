@@ -105,7 +105,8 @@ class Flow(unittest.TestCase):  # S7.2
         cli, hosts, gitio, x, u = (tm.node_id("f_", p) for p in
                                    ("cli/vchange", "hosts/hosts.py", "git/gitio.py", "old/x.py", "lib/u.py"))
         self.assertTrue(out.startswith("flowchart TD\n"))
-        self.assertIn(f'  subgraph {tm.node_id("s_", "cli")}["cli"]\n    {cli}["vchange +61 −3"]\n  end\n', out)
+        self.assertIn(f'  subgraph {tm.node_id("s_", "cli")}["cli{"#160;" * 14}"]\n    {cli}["vchange +61 −3"]\n  end\n', out)
+        self.assertEqual(tm.group_label("x" * 40), '"' + "x" * 40 + "#160;" * 60 + '"')
         self.assertIn(f'    {gitio}["gitio.py"]\n', out)
         self.assertIn(f'  {cli} -->|"gitio"| {gitio}\n  {cli} -->|"hosts"| {hosts}\n'
                       f'  {cli} -.->|"a, b, c +2"| {x}\n  {u} -->|"main"| {cli}\n', out)
@@ -145,6 +146,25 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertEqual(tm.names_text(("a", "b", "c", "d")), "a, b, c +1")
 
 
+class Sections(unittest.TestCase):  # S7.3
+    def test_flow_dropped_first(self):
+        files = [f("a/x.py", a=5), f("b/y.py")]
+        m = flow_model(files, {("a/x.py", "b/y.py"): ("added", ("y",))})
+        m["diff"] = {"nodes": {"a": "changed", "b": "changed"}, "edges": {("a", "b"): "added"},
+                     "counts": {("a", "b"): (0, 1)}}
+        full = tm.markdown(m, files=True)
+        self.assertEqual(full.count("```mermaid"), 2)
+        self.assertEqual(m["reduced"], "")
+        comp = len(tm.components_md(m, tm.render(m)))
+        out = tm.markdown(m, budget=comp + 10, files=True)
+        self.assertEqual(out.count("```mermaid"), 1)
+        self.assertIn("### File flow\n\nNot shown: the two diagrams are larger than", out)
+        self.assertIn(f" · reduced to fit {comp + 10:,} chars: file flow diagram dropped", out.splitlines()[0])
+        self.assertIn("### Files\n", out)
+        big_model_text = tm.markdown(big_model(), budget=2000)
+        self.assertIn("components, file flow diagram dropped", big_model_text.splitlines()[0])
+
+
 class Table(unittest.TestCase):
     def test_table_rows(self):
         files = [f("b/z.py", a=3, d=2, comp="b_x"), f("a/n|ew.py", old="a/o*ld.py", comp="a"),
@@ -182,8 +202,10 @@ class Table(unittest.TestCase):
 
     def test_markdown_with_table(self):
         out = tm.markdown(model([f("a/x.py")]), files=True)
-        self.assertTrue(out.endswith("Not in diagram (no imports): a +1 −0\n\n"
-                                     "| component | file | +/− |\n|---|---|---|\n| a | `a/x.py` | +1 −0 |\n"))
+        self.assertTrue(out.endswith("\n\n### Components\n\nNo import edges between these components.\n\n"
+                                     "Not in diagram (no imports): a +1 −0\n\n### File flow\n\n"
+                                     "No import edges between these files.\n\nNot in diagram (no imports): a/x.py +1 −0\n\n"
+                                     "### Files\n\n| component | file | +/− |\n|---|---|---|\n| a | `a/x.py` | +1 −0 |\n"))
         self.assertNotIn("| component", tm.markdown(model([f("a/x.py")])))
 
 

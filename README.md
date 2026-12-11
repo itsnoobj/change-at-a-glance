@@ -1,6 +1,6 @@
 # visualize-change (`vchange`)
 
-**One command. A color-coded architecture diagram of your change, in the PR description, with a table of the changed files. One more command shows the same for each story of a branch.**
+**One command. Two color-coded diagrams of your change in the PR description: the components, and the changed files connected by their imports. A table of the changed files comes after them. One more command shows the same for each story of a branch.**
 
 Read only the layer you need:
 **[10 seconds](#layer-1--10-seconds)** → **[1 minute](#layer-2--1-minute)** → **[5 minutes](#layer-3--5-minutes)** → **[details](#layer-4--details)**.
@@ -20,12 +20,17 @@ vchange history main...HEAD --mo     # one section per story: diagram + files
 *This repo's own change for stories S2.1 to S2.3: `.vchange/35a8427...21825ef/arch.md` from `vchange report 35a8427...21825ef`.*
 
 - Green = added. Red = removed (dashed arrow = removed import). Yellow = changed. Grey = unchanged neighbor.
-- Each box is a component, with `name · N files +A −D`. There are no file boxes, so the arrows stay clear.
-- Arrows are imports between components, at the head of the change.
+- Each box is a component, with `name · N files +A −D`. The diagram goes from top to bottom.
+- Arrows are imports between components. The label is the count of file imports in the arrow (`1→2`: the count changed).
+- A component with no import arrow is not a box. One line under the diagram names it.
+
+![The file flow of the same change: the changed files and the files they import](docs/file-flow.png)
+
+*The file flow of the same change: each changed file, the files that it imports or that import it (grey), one group per component. The label of an arrow is the imported names.*
 
 ![One section of the history page of this repo: story S2.1](docs/history-section.png)
 
-*One section of `.vchange/history.md` from `vchange history f2da993...HEAD` on this repo: story S2.1, compared to the story before it (S1.5). There is no line-level diff: the files are enough.*
+*One section of `.vchange/history.md` from `vchange history f2da993...HEAD` on this repo: story S2.1, compared to the story before it (S1.5). The order is: summary, components, file flow, files. There is no line-level diff.*
 
 ---
 
@@ -68,10 +73,25 @@ vchange --help
 vchange main...HEAD: 9 files +416 −11 · components 4 changed, 1 added, 0 removed · edges +1 −0 · Tickets: S2.1, S2.2, S2.3
 Legend: green = added · red = removed · yellow = changed · grey = unchanged · dashed arrow = removed import
 
+### Components
+
 ```mermaid
-flowchart LR
+flowchart TD
   ...
 ```
+
+Not in diagram (no imports): (root) +2 −2 · tests +73 −76
+
+### File flow
+
+```mermaid
+flowchart TD
+  ...
+```
+
+Tests changed: 4 files +73 −76
+
+### Files
 
 | component | file | +/− |
 |---|---|---|
@@ -85,7 +105,7 @@ flowchart LR
 
 ### The report folder
 
-`vchange report RANGE` writes one file, `.vchange/<base7>...<head7>/arch.md`, in the repo root. It has the summary line, the legend, the component diagram in a ```` ```mermaid ```` block, and the file table. Open it in a Markdown viewer. `--mo` opens it in `mo`. vchange starts `mo` only with this flag (or with `vchange open`). It starts `mo` in its own session, with no stdin.
+`vchange report RANGE` writes one file, `.vchange/<base7>...<head7>/arch.md`, in the repo root. It has the summary line, the legend, the component diagram and the file flow diagram in ```` ```mermaid ```` blocks, and the file table. Open it in a Markdown viewer. `--mo` opens it in `mo`. vchange starts `mo` only with this flag (or with `vchange open`). It starts `mo` in its own session, with no stdin.
 
 vchange adds `.vchange/` to `.git/info/exclude` once, so `git status` stays clean. Two runs on the same range give byte-identical files.
 
@@ -97,7 +117,7 @@ Each new head makes a new folder, and old folders stay. `vchange report --clean`
 
 - vchange reads the first-parent commits of the range (`git rev-list --first-parent`), from the merge base.
 - Consecutive commits whose subjects start with the same ticket ID (`S1.2 …`) are one change. The ID rules are the same as for `Tickets:` (see above). A commit with no leading ID is its own change. `--by commit` makes one change per commit.
-- The page has a table of contents (change, files, +/−, edges +/−) and one `## <title>` section per change. Each section has a `compared to:` line, the summary line, the diagram, and the file table.
+- The page has a table of contents (change, files, +/−, edges +/−) and one `## <title>` section per change. Each section has a `compared to:` line, the summary line, `### Components`, `### File flow`, and `### Files`.
 - Each diagram compares the last commit of the change with the last commit of the change before it (the merge base for the first change).
 - vchange parses each commit once and each file version (blob) once. This repo (about 20 changes) takes about 2 s.
 - Line 1 of stdout is `vchange history RANGE: N changes · F files · +A −D`. Line 2 is the path.
@@ -119,8 +139,8 @@ This repo has its own [`arch.map`](arch.map).
 1. `git diff --numstat -M` gives the changed files and `+N −M`.
 2. vchange reads all files at the base and at the head (one `git cat-file --batch` process).
 3. It finds imports: Python with `ast`, JS/TS with a regex (relative paths only).
-4. It makes a component graph for the base and one for the head, and compares them.
-5. It writes Mermaid text, one node per component. The same input gives byte-identical output.
+4. It makes a component graph and a file graph (with the imported names) for the base and for the head, and compares them.
+5. It writes Mermaid text: one node per component, then one node per file. The same input gives byte-identical output.
 
 There is no LLM in this path.
 
@@ -153,8 +173,13 @@ There is no LLM in this path.
 - All components with a changed file, and all added or removed components, are shown.
 - An untouched component is shown (grey) only if it has an import edge to a shown component, or an edge that changed.
 - One node per component: `name · N files +A −D` (binary files count 0 lines). A grey neighbor shows only its name. The files are in the table under the diagram.
-- Size budget: at most 50,000 chars of Mermaid and 499 edges (Mermaid's defaults). If the diagram is larger, vchange hides grey neighbors, then keeps only the biggest components. Line 1 says what was reduced.
-- Node IDs are stable and never clash: `c_` plus a sha1 prefix of the component name.
+- A component with no import edge in the diagram is not shown. The line `Not in diagram (no imports): …` under the diagram names it with its +/−. If no edge is left, there is no diagram, only that line.
+- An edge label is the count of file imports between the two components. Green = added, red dashed = removed, amber with `2→3` = the count changed.
+- File flow: every changed file, plus each file that it imports or that imports it (grey), in one `subgraph` per component. A node shows the file name, and `+N −M` for a changed file. An edge label is the imported names (Python: the names of `from x import a, b`, or the module of `import x`; JS/TS: the named imports, `default` or `*`), max 3, then `+k`. Green = added, red dashed = removed, amber = other names, grey = unchanged.
+- Test files (under `tests/`, `test/`, `__tests__/`, or named `test_*.py`, `*_test.py`, `*.test.*`, `*.spec.*`) are not in the file flow. The line `Tests changed: N files +A −D` counts them. Changed files with no import edge are in a `Not in diagram (no imports): …` line.
+- The file flow has max 40 file nodes. If there are more, vchange keeps the changed files with the most lines changed, and a line under the diagram says so.
+- Size budget: at most 50,000 chars of Mermaid and 499 edges (Mermaid's defaults). If the component diagram is larger, vchange hides grey neighbors, then keeps only the biggest components. If the two diagrams together are larger, vchange drops the file flow diagram first. Line 1 says what was reduced.
+- Node IDs are stable and never clash: `c_` (component) or `f_` (file) plus a sha1 prefix of the name.
 
 </details>
 
@@ -178,7 +203,7 @@ coverage run -m unittest discover -s tests && coverage report   # fail_under = 9
 ```
 
 - Python 3.10+ standard library only. CI runs Python 3.10 and 3.13.
-- Layout: `skill/SKILL.md` (agent skill), `skill/scripts/vchange` (CLI), `gitio.py` (all git calls), `graph.py` (components, imports, graph diff), `change.py` (the change model), `history.py` (commits grouped into changes), `to_mermaid.py` (diagram and file table), `to_history.py` (history page), `hosts.py` (PR/MR bodies).
+- Layout: `skill/SKILL.md` (agent skill), `skill/scripts/vchange` (CLI), `gitio.py` (all git calls), `graph.py` (components, imports with names, graph diffs), `change.py` (the change model), `history.py` (commits grouped into changes), `to_mermaid.py` (the two diagrams and the file table), `to_history.py` (history page), `hosts.py` (PR/MR bodies).
 - One test file per module in `tests/`. The tests make throwaway git repos and put a fake `gh` and `glab` on `PATH`.
 - The plan is in [`tickets.md`](tickets.md).
 

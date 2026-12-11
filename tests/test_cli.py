@@ -214,7 +214,7 @@ class Edges(unittest.TestCase):
             code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
         self.assertEqual(code, 0, err)
         lines = out.splitlines()
-        edges = [l.strip() for l in lines if "-->" in l or "-.->" in l]
+        edges = [l.strip() for l in lines if ("-->" in l or "-.->" in l) and l.strip().startswith("c_")]
         self.assertEqual(edges, [f'{C("api")} -->|"1"| {C("core")}', f'{C("old")} -.->|"1"| {C("core")}',
                                  f'{C("web")} -->|"1"| {C("api")}'])
         self.assertIn("  linkStyle 1 stroke:#dc2626,stroke-width:2px", lines)

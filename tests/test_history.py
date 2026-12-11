@@ -117,7 +117,10 @@ class TestRender(unittest.TestCase):
         self.assertIn(f'  {comp_id("api")} -->|"1"| {comp_id("core")}\n  linkStyle 0 ', last)
         self.assertIn("Tickets: S1.2\n", last)
         self.assertIn("| api | `api/app.py` | +1 −0 |", last)
-        self.assertEqual(page.count("```mermaid\n"), 1)  # S7.1: no diagram without an import edge
+        self.assertEqual(page.count("```mermaid\n"), 2)  # S7.1: no diagram without an import edge
+        self.assertEqual(page.count("### Components\n"), 3)
+        self.assertRegex(last, r"(?s)Tickets: S1\.2\n\n### Components\n\n```mermaid\n.*```\n\n"
+                         r"### File flow\n\n```mermaid\n.*\|\"core\.db\"\|.*```\n\n### Files\n\n\| component ")
         self.assertIn("Not in diagram (no imports): docs +1 \u22120\n", page)
         self.assertEqual(to_history.render("HEAD~4...HEAD", cwd=r.path)[1], page)  # deterministic
         self.assertEqual(len(to_history.render("HEAD~4...HEAD", "commit", r.path)[1].split("\n## ")), 5)
