@@ -1,0 +1,135 @@
+"""Tests for hosts.py and `vchange pr` / `vchange mr` with fake gh and glab on PATH."""
+import json, os, stat, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+
+from _util import chdir, load_cli, new_repo, quiet
+import hosts
+
+cli = load_cli()
+
+# A fake gh / glab: state is one JSON file in $FAKE_STATE; every call is logged.
+FAKE = r'''#!PYTHON
+import json, os, sys
+state = os.environ["FAKE_STATE"]
+d = json.load(open(state))
+d.setdefault("calls", []).append(sys.argv[1:])
+a = sys.argv[1:]
+tool = os.path.basename(sys.argv[0])
+if d.get("fail"):
+    sys.stderr.write("HTTP 404: not found\n"); json.dump(d, open(state, "w")); sys.exit(1)
+if a[:2] in (["pr", "view"], ["mr", "view"]):
+    if tool == "gh":
+        print(json.dumps({"body": d["body"], "baseRefName": d["base"], "headRefName": d["head"]}))
+    else:
+        print(json.dumps({"description": d["body"], "target_branch": d["base"], "source_branch": d["head"]}))
+elif a[:2] in (["pr", "edit"], ["mr", "update"]):
+    assert a[3] == ("--body-file" if tool == "gh" else "--description-file") and a[4] == "-", a
+    d["body"] = sys.stdin.read()
+    d["edits"] = d.get("edits", 0) + 1
+json.dump(d, open(state, "w"))
+'''
+
+
+class Splice(unittest.TestCase):
+    def test_append_replace_idempotent(self):
+        b1 = hosts.splice("Intro text.\n", "diagram 1\n")
+        self.assertEqual(b1, f"Intro text.\n\n{hosts.START}\ndiagram 1\n{hosts.END}\n")
+        self.assertEqual(hosts.splice(b1, "diagram 1\n"), b1)
+        b2 = hosts.splice(b1 + "\nOutro.\n", "diagram 2")
+        self.assertEqual(b2, f"Intro text.\n\n{hosts.START}\ndiagram 2\n{hosts.END}\n\nOutro.\n")
+        self.assertEqual(hosts.splice("", "d"), f"{hosts.START}\nd\n{hosts.END}\n")
+        self.assertEqual(hosts.splice(None, "d"), f"{hosts.START}\nd\n{hosts.END}\n")
+
+    def test_duplicate_blocks_collapse(self):
+        blk = hosts.block("old")
+        got = hosts.splice(f"a\n{blk}\nb\n{blk}\nc", "new")
+        self.assertEqual(got.count(hosts.START), 1)
+        self.assertIn("a\n" + hosts.block("new") + "\nb\n\nc", got)
+
+    def test_run_errors(self):
+        with self.assertRaises(hosts.HostError):
+            hosts.run(["/nonexistent/tool"])
+        with self.assertRaises(hosts.HostError):
+            hosts.run([sys.executable, "-c", "import sys; sys.exit(3)"])
+        with self.assertRaises(hosts.HostError):
+            hosts._json("not json", "gh")
+
+
+class Fake(unittest.TestCase):
+    TOOL = "gh"
+    CMD = "pr"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        bindir = Path(d.name)
+        tool = bindir / self.TOOL
+        tool.write_text(FAKE.replace("PYTHON", sys.executable))
+        tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
+        self.state = bindir / "state.json"
+        env = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "FAKE_STATE": str(self.state)}
+        p = mock.patch.dict(os.environ, env)
+        p.start()
+        self.addCleanup(p.stop)
+        self.r = new_repo(self)
+        self.r.commit("init", {"core/db.py": "X = 1\n"})
+        self.r.git("checkout", "-q", "-b", "feat/S2.1-pr")
+        self.r.commit("T2.1.1 use db", {"api/app.py": "import core.db\n"})
+        self.set_state(body="My PR text.\r\n\r\nMore text.", base="main", head="feat/S2.1-pr")
+
+    def set_state(self, **kw):
+        self.state.write_text(json.dumps(kw))
+
+    def get_state(self):
+        return json.loads(self.state.read_text())
+
+    def run_cli(self, *args):
+        with chdir(self.r.path):
+            return quiet(cli.main, [self.CMD, *args])
+
+    def test_dod_run_twice(self):
+        code, out, err = self.run_cli("7")
+        self.assertEqual(code, 0, err)
+        self.assertRegex(out, r"^(PR|MR) #7 updated · vchange main\.\.\.HEAD: 1 files")
+        self.assertIn("Tickets: S2.1, T2.1.1", out)
+        s = self.get_state()
+        self.assertTrue(s["body"].startswith("My PR text.\r\n\r\nMore text.\n\n" + hosts.START))
+        self.assertIn("c_api --> c_core", s["body"])
+        code, out, _ = self.run_cli("7")
+        self.assertIn("#7 unchanged", out)
+        s = self.get_state()
+        self.assertEqual(s["edits"], 1)
+        self.assertEqual(s["body"].count(hosts.START), 1)
+
+    def test_dry_run_and_range(self):
+        code, out, _ = self.run_cli("7", "--dry-run", "--range", "main..HEAD")
+        self.assertEqual(code, 0)
+        self.assertIn("vchange main..HEAD", out)
+        self.assertNotIn("edits", self.get_state())
+
+    def test_branch_not_checked_out(self):
+        self.r.git("checkout", "-q", "main")
+        code, out, err = self.run_cli("7", "--dry-run")
+        self.assertEqual(code, 0, err)
+        self.assertIn("vchange main...feat/S2.1-pr", out)
+        self.r.git("update-ref", "refs/remotes/origin/main", "main")
+        code, out, err = self.run_cli("7", "--dry-run")
+        self.assertIn("vchange origin/main...feat/S2.1-pr", out)
+
+    def test_errors(self):
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertEqual(self.run_cli("x7")[0], 2)
+        self.assertEqual(self.run_cli("7", "--range")[0], 2)
+        self.set_state(body="", base="main", head="gone")
+        code, _, err = self.run_cli("7")
+        self.assertEqual(code, 1)
+        self.assertIn("not found locally", err)
+        self.set_state(fail=True)
+        code, _, err = self.run_cli("7")
+        self.assertEqual((code, err.count("\n")), (1, 1))
+        self.assertIn("HTTP 404", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

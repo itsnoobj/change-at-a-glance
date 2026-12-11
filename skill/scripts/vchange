@@ -2,10 +2,15 @@
 """vchange: a color-coded Mermaid diagram of a git change. No LLM.
 
   vchange diff [RANGE]     print summary + Mermaid diagram for RANGE to stdout
+  vchange pr N [--range RANGE] [--dry-run]
+                           put the diagram in GitHub PR N's body (needs gh)
   vchange help             show this help
 
 RANGE is base..head or base...head (three dots = from the merge base).
-Default: origin/main...HEAD, else main...HEAD.
+Default for diff: origin/main...HEAD, else main...HEAD.
+Default for pr: <base branch>...<head branch> of the PR (local or origin/).
+pr replace only the block between <!-- vchange:start --> and
+<!-- vchange:end --> (appended if missing). --dry-run prints the new body.
 Exit codes: 0 ok, 1 git error, 2 bad usage.
 """
 import os
@@ -14,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import change  # noqa: E402
 import gitio  # noqa: E402
+import hosts  # noqa: E402
 import to_mermaid  # noqa: E402
 
 
@@ -30,7 +36,59 @@ def cmd_diff(args):
     return 0
 
 
-COMMANDS = {"diff": cmd_diff}
+def take(args, flag, value=True):
+    """Remove flag (and its value) from args; return the value, True, or None."""
+    if flag not in args:
+        return None
+    i = args.index(flag)
+    if not value:
+        del args[i]
+        return True
+    if i + 1 >= len(args):
+        raise ValueError(f"{flag} needs a value")
+    v = args[i + 1]
+    del args[i:i + 2]
+    return v
+
+
+def pick(*revs):
+    """The first rev that exists locally, else None."""
+    return next((r for r in revs if gitio.exists(r)), None)
+
+
+def update_body(host, args):
+    """Put the diagram in a PR body (host: hosts.GitHub)."""
+    spec = take(args, "--range")
+    dry = take(args, "--dry-run", value=False)
+    if len(args) != 1 or not args[0].isdigit():
+        raise ValueError(f"usage: vchange {host.kind.lower()} N [--range RANGE] [--dry-run]")
+    n = args[0]
+    body, base, head = host.view(n)
+    if not spec:
+        b = pick(f"origin/{base}", base)
+        h = "HEAD" if gitio.branch_name("HEAD") == head else pick(head, f"origin/{head}")
+        if not (b and h):
+            raise gitio.GitError(f"{base} or {head} not found locally; run git fetch or use --range")
+        spec = f"{b}...{h}"
+    ch = change.collect(spec, branch=head)
+    new = hosts.splice(body, to_mermaid.markdown(ch))
+    if dry:
+        sys.stdout.write(new)
+        return 0
+    first = change.summary(ch)[0]
+    if new.replace("\r\n", "\n") == body.replace("\r\n", "\n"):  # GitHub may store CRLF
+        print(f"{host.kind} #{n} unchanged · {first}")
+        return 0
+    host.update(n, new)
+    print(f"{host.kind} #{n} updated · {first}")
+    return 0
+
+
+def cmd_pr(args):
+    return update_body(hosts.GitHub(), args)
+
+
+COMMANDS = {"diff": cmd_diff, "pr": cmd_pr}
 
 
 def main(argv=None):
@@ -45,7 +103,7 @@ def main(argv=None):
         return COMMANDS[cmd](a)
     except ValueError as e:
         return fail(str(e), 2)
-    except gitio.GitError as e:
+    except (gitio.GitError, hosts.HostError) as e:
         return fail(str(e), 1)
 
 

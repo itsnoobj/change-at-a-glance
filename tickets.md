@@ -38,9 +38,9 @@ Level:  🏔️ epic · 📘 story · ▫️ task
 - [ ] 🏔️ 🟡 **E2 Put it where it is seen** — diagram in the PR body and in a local HTML page
   > invariant: the tool replaces only its own block between markers; the rest of the PR body stays unchanged
   > dod: a real GitHub PR body shows the rendered diagram
-  - [ ] 📘 🟡 **S2.1 `vchange pr <N>` updates a GitHub PR body** — via `gh pr view/edit`, between `<!-- vchange:start/end -->` — blocked by: S1.3
+  - [x] 📘 🟢 **S2.1 `vchange pr <N>` updates a GitHub PR body** — via `gh pr view/edit`, between `<!-- vchange:start/end -->` — blocked by: S1.3
     > dod: run twice on a PR; one block only, other text kept
-  - [ ] 📘 ⚪ **S2.2 `vchange open` local HTML view** — one HTML file with mermaid.js, opens in the browser
+  - [ ] 📘 🟡 **S2.2 `vchange open` local HTML view** — one HTML file with mermaid.js, opens in the browser
     > dod: `vchange open main..HEAD` opens a page with the colored diagram
   - [ ] 📘 ⚪ **S2.3 GitLab MR support** — same as S2.1 with `glab mr update` — blocked by: S2.1
     > dod: unit test with a fake `glab` passes
