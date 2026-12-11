@@ -120,24 +120,40 @@ class Report(Base):
             cli.gitio.exclude(".vchange/")
         self.assertEqual(ex.read_text(), ".vchange/\n")
 
-    def test_open_flag(self):
+    def test_open_flag(self):  # review #29: --open opens only files.html
         for plat, tool in (("darwin", "open"), ("linux", "xdg-open")):
             with mock.patch.object(cli, "Popen") as popen, mock.patch.object(sys, "platform", plat), \
                     mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
                 code, out, _ = self.run_cli("report", "HEAD~3...HEAD", "--open")
             self.assertEqual(code, 0)
-            _, arch, files = out.splitlines()
-            self.assertEqual([c[0][0] for c in popen.call_args_list], [[tool, files], ["mo", arch]])
-        with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value=None):
-            self.run_cli("report", "HEAD~3...HEAD", "--open")
-        self.assertEqual(popen.call_count, 1)  # no mo: skip it
-        with mock.patch.object(cli, "Popen", side_effect=OSError), \
-                mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
+            files = out.splitlines()[2]
+            self.assertEqual([c[0][0] for c in popen.call_args_list], [[tool, files]])
+            self.assertEqual(popen.call_args.kwargs["stdin"], cli.DEVNULL)
+        with mock.patch.object(cli, "Popen", side_effect=OSError):
             self.assertEqual(self.run_cli("report", "HEAD~1..HEAD", "--open")[0], 0)
 
-    def test_open_is_report_open(self):
+    def test_mo_flag(self):  # review #29: mo only with --mo, detached, stdin from DEVNULL
+        with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
+            code, out, _ = self.run_cli("report", "HEAD~3...HEAD", "--mo")
+        self.assertEqual(code, 0)
+        arch = out.splitlines()[1]
+        self.assertEqual([c[0][0] for c in popen.call_args_list], [["/bin/mo", arch]])
+        kw = popen.call_args.kwargs
+        self.assertEqual((kw["stdin"], kw["stdout"], kw["stderr"], kw["start_new_session"]),
+                         (cli.DEVNULL, cli.DEVNULL, cli.DEVNULL, True))
         with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value=None):
+            code, out, err = self.run_cli("report", "HEAD~3...HEAD", "--mo")
+        self.assertEqual((code, len(out.splitlines())), (0, 3))
+        self.assertEqual(err, "vchange: mo is not on PATH; arch.md not opened\n")
+        popen.assert_not_called()
+        with mock.patch.object(cli, "Popen", side_effect=OSError), \
+                mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
+            self.assertEqual(self.run_cli("open", "HEAD~1..HEAD", "--mo")[0], 0)
+
+    def test_open_is_report_open(self):
+        with mock.patch.object(cli, "Popen") as popen, mock.patch.object(cli.shutil, "which", return_value="/bin/mo"):
             code, out, _ = self.run_cli("open", "HEAD~3...HEAD")
+        popen.assert_called_once()
         self.assertEqual(popen.call_args[0][0][1], out.splitlines()[2])
         with mock.patch.object(cli, "Popen") as popen:
             code, out, _ = self.run_cli("open", "HEAD~3...HEAD", "--no-open")

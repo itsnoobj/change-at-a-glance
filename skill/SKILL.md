@@ -15,6 +15,7 @@ The diagram is made by a script from git. Do not read the diagram text. Line 1 o
 | "diagram main...feature" | `vchange diff main...feature \| head -1` | that line |
 | "make a report" / "write the diagram and diff to files" | `vchange report` | line 1, and the paths on lines 2 and 3 (`arch.md`, `files.html`) |
 | "show it" / "open the diff" | `vchange open` (same as `vchange report --open`) | line 1, and the paths on lines 2 and 3 |
+| "open the diagram in mo" | `vchange report --mo` (opens `arch.md` in `mo`; only with this flag) | line 1, and the paths on lines 2 and 3 |
 | "add the diagram to PR 12" | `vchange pr 12` | the 1 line it prints (`PR #12 updated · vchange …`) |
 | "add the diagram to MR 7" (GitLab) | `vchange mr 7` | the 1 line it prints |
 | "what would it put in the PR?" | `vchange pr 12 --dry-run \| head -1` | that line (`PR #12 dry run · vchange …`); the new body follows it |

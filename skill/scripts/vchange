@@ -2,12 +2,12 @@
 """vchange: a color-coded Mermaid diagram of a git change, plus a side-by-side file diff. No LLM.
 
   vchange diff [RANGE]     print summary + component diagram + file table to stdout
-  vchange report [RANGE] [--open]
+  vchange report [RANGE] [--open] [--mo]
                            write .vchange/<base7>...<head7>/arch.md (summary, legend,
                            component diagram) and files.html (side-by-side diff) in
-                           the repo root; --open opens files.html in the browser and
-                           arch.md in mo (if mo is on PATH)
-  vchange open [RANGE] [--no-open]
+                           the repo root; --open opens files.html in the browser;
+                           --mo opens arch.md in mo (detached, no stdin)
+  vchange open [RANGE] [--no-open] [--mo]
                            same as report --open (--no-open: only write the files)
   vchange pr N [--range RANGE] [--dry-run]
                            put the diagram and file table in GitHub PR N's body (needs gh)
@@ -55,13 +55,17 @@ def cmd_diff(args):
     return 0
 
 
-def open_browser(path):
-    """Open path with `open` (macOS) or `xdg-open`; ignore failures."""
-    cmd = "open" if sys.platform == "darwin" else "xdg-open"
+def start(cmd):
+    """Start cmd detached (own session, no stdin, no output); ignore failures."""
     try:
-        Popen([cmd, path], stdout=DEVNULL, stderr=DEVNULL)
+        Popen(cmd, stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL, start_new_session=True)
     except OSError:
         pass
+
+
+def open_browser(path):
+    """Open path with `open` (macOS) or `xdg-open`."""
+    start(["open" if sys.platform == "darwin" else "xdg-open", path])
 
 
 REPORT_DIR = ".vchange"
@@ -84,15 +88,16 @@ def write_report(spec):
     return change.summary(ch)[0], *paths
 
 
-def report(spec, show):
+def report(spec, show, mo=False):
     first, arch, files = write_report(spec)
     if show:
         open_browser(files)
-        if shutil.which("mo"):
-            try:
-                Popen(["mo", arch], stdout=DEVNULL, stderr=DEVNULL)
-            except OSError:
-                pass
+    if mo:
+        exe = shutil.which("mo")
+        if exe:
+            start([exe, arch])
+        else:
+            print("vchange: mo is not on PATH; arch.md not opened", file=sys.stderr)
     print(first)
     print(arch)
     print(files)
@@ -101,16 +106,18 @@ def report(spec, show):
 
 def cmd_report(args):
     show = take(args, "--open", value=False)
+    mo = take(args, "--mo", value=False)
     if len(args) > 1:
         return fail("report takes at most one RANGE", 2)
-    return report(args[0] if args else gitio.default_range(), show)
+    return report(args[0] if args else gitio.default_range(), show, mo)
 
 
 def cmd_open(args):
     no_open = take(args, "--no-open", value=False)
+    mo = take(args, "--mo", value=False)
     if len(args) > 1:
         return fail("open takes at most one RANGE", 2)
-    return report(args[0] if args else gitio.default_range(), not no_open)
+    return report(args[0] if args else gitio.default_range(), not no_open, mo)
 
 
 def take(args, flag, value=True):

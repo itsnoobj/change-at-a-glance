@@ -11,7 +11,7 @@ Read only the layer you need:
 
 ```bash
 vchange pr 12                        # put the diagram in GitHub PR #12
-vchange report main...HEAD --open    # write arch.md + files.html and open them
+vchange report main...HEAD --open    # write arch.md + files.html, open files.html
 ```
 
 ![The architecture diagram of a change in this repo: E2 (S2.1 to S2.3)](docs/change-diagram.png)
@@ -46,7 +46,8 @@ vchange --help
 |---|---|
 | The diagram of your branch, as Markdown | `vchange diff` (default `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master`) |
 | The diagram of a range | `vchange diff main...feature` |
-| The diagram and a side-by-side file diff, as files | `vchange report` (add `--open` to open them) |
+| The diagram and a side-by-side file diff, as files | `vchange report` (add `--open` to open `files.html` in the browser) |
+| `arch.md` in the `mo` Markdown viewer | `vchange report --mo` (`mo` must be on `PATH`) |
 | The side-by-side file diff in the browser | `vchange open` (same as `vchange report --open`) |
 | The diagram in a GitHub PR body | `vchange pr 12` |
 | The diagram in a GitLab MR description | `vchange mr 7` |
@@ -83,7 +84,7 @@ flowchart LR
 
 `vchange report RANGE` writes two files in `.vchange/<base7>...<head7>/` in the repo root:
 
-- `arch.md`: the summary line, the legend, and the component diagram in a ```` ```mermaid ```` block. Open it in a Markdown viewer (for example `mo`).
+- `arch.md`: the summary line, the legend, and the component diagram in a ```` ```mermaid ```` block. Open it in a Markdown viewer. `--mo` opens it in `mo`. vchange starts `mo` only with this flag. It starts `mo` in its own session, with no stdin.
 - `files.html`: one self-contained page (no CDN, no JavaScript) with a GitHub-style split diff from `git diff -M -U3`. Old is on the left and new is on the right, with line numbers on both sides. A sticky table of contents links each component and file. A file with more than 2,000 diff lines starts collapsed: click its header to show it. If the file diffs are more than 1.5 MB, the page leaves out the biggest ones until the rest fits. A note at the top tells how many. Each file that is left out shows the `git diff` command for it.
 
 vchange adds `.vchange/` to `.git/info/exclude` once, so `git status` stays clean. Two runs on the same range give byte-identical files.
