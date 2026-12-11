@@ -11,6 +11,7 @@ MAX_ROWS = 50  # file rows in the Markdown table under the diagram
 MAX_FILES = 40  # file nodes in the file flow diagram
 MAX_FLOW_EDGES = 60  # file edges in the file flow diagram: more cannot be read
 MAX_NAMES = 3  # imported names on one file edge, then +k
+NAME_MAX = 30  # chars of one imported name on a file edge
 MAX_LISTED = 10  # files in the "Not in diagram" line, then +k more
 EDGE_RE = re.compile(r"^  [cf]_\w+ -(?:-|\.-)>(?:\|[^|\n]*\|)? [cf]_\w+$", re.M)
 STYLE = {"added": "fill:#d1fae5,stroke:#059669",
@@ -171,9 +172,11 @@ def components_md(ch, text):
 
 
 def names_text(names):
-    """The label of a file edge: max MAX_NAMES imported names, then +k."""
+    """The label of a file edge: max MAX_NAMES imported names (each max
+    NAME_MAX chars), then +k."""
     more = len(names) - MAX_NAMES
-    return ", ".join(names[:MAX_NAMES]) + (f" +{more}" if more > 0 else "")
+    cut = [n if len(n) <= NAME_MAX else n[:NAME_MAX - 1] + "\u2026" for n in names[:MAX_NAMES]]
+    return ", ".join(cut) + (f" +{more}" if more > 0 else "")
 
 
 def flow_view(ch, cap=MAX_FILES, edge_cap=MAX_FLOW_EDGES):

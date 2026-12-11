@@ -202,6 +202,7 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertEqual(tm.names_text(("a",)), "a")
         self.assertEqual(tm.names_text(("a", "b", "c")), "a, b, c")
         self.assertEqual(tm.names_text(("a", "b", "c", "d")), "a, b, c +1")
+        self.assertEqual(tm.names_text(("x" * 30, "y" * 31)), "x" * 30 + ", " + "y" * 29 + "…")  # review #37
 
 
 class Sections(unittest.TestCase):  # S7.3
