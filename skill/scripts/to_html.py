@@ -36,10 +36,9 @@ details.file:not([open]) > summary { border-bottom: 0; }
 .n-add { color: #1a7f37; } .n-del { color: #cf222e; } .note { color: var(--muted); }
 .show { display: none; color: #0969da; margin-left: 8px; }
 details.file:not([open]) .show { display: inline; }
-.body { overflow-x: auto; }
 .grid { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
-        width: max-content; min-width: 100%; font: 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
-.grid > div { white-space: pre; tab-size: 4; padding: 0 8px; }
+        width: 100%; font: 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.grid > div { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; padding: 0 8px; }
 .ln { color: var(--muted); text-align: right; user-select: none; min-width: 4em; }
 .c { min-width: 0; }
 .ln.r { border-left: 1px solid var(--line); }

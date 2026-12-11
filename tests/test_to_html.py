@@ -75,6 +75,13 @@ class Page(unittest.TestCase):
         self.assertIn("white-space: pre", p)
         self.assertEqual(p, to_html.render(model(), DIFF))  # deterministic
 
+    def test_long_lines_wrap(self):  # review #21: one long line must not push the new side away
+        css = to_html.CSS
+        self.assertNotIn("max-content; min-width", css)
+        self.assertIn("width: 100%", css[css.index(".grid {"):])
+        cell = css[css.index(".grid > div"):]
+        self.assertIn("white-space: pre-wrap; overflow-wrap: anywhere", cell[:cell.index("}")])
+
     def test_groups_and_toc(self):
         p = self.page
         self.assertLess(p.index('id="c0"><h2>a · 5 files +3 −1'), p.index('id="c1"><h2>b · 1 file +2 −1'))
