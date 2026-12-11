@@ -3,7 +3,7 @@
 
   vchange diff [RANGE]     print summary + Mermaid diagram for RANGE to stdout
   vchange open [RANGE] [--no-open]
-                           write vchange.view.html, open it in the browser
+                           write .git/vchange.view.html, open it in the browser
   vchange pr N [--range RANGE] [--dry-run]
                            put the diagram in GitHub PR N's body (needs gh)
   vchange mr N [--range RANGE] [--dry-run]
@@ -61,7 +61,7 @@ def cmd_open(args):
     spec = args[0] if args else gitio.default_range()
     ch = change.collect(spec)
     page = to_html.render(ch)
-    path = os.path.join(gitio.toplevel(), "vchange.view.html")
+    path = os.path.join(gitio.git_dir(), "vchange.view.html")  # never in the work tree
     with open(path, "w", encoding="utf-8") as f:
         f.write(page)
     if not no_open:

@@ -86,7 +86,8 @@ class Open(Base):
         with mock.patch.object(cli, "Popen") as popen:
             code, out, err = self.run_cli("open", "HEAD~3..HEAD", "--no-open")
         self.assertEqual(code, 0, err)
-        path = str(self.r.path / "vchange.view.html")
+        path = str(self.r.path / ".git" / "vchange.view.html")  # review #17: not in the work tree
+        self.assertEqual(self.r.git("status", "--porcelain"), "")
         first, second = out.splitlines()  # review #11: line 1 is the summary for every command
         self.assertTrue(first.startswith("vchange HEAD~3..HEAD: 3 files"), first)
         self.assertEqual(second, path)

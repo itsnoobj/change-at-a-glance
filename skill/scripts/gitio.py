@@ -25,6 +25,11 @@ def toplevel(cwd=None):
     return git(["rev-parse", "--show-toplevel"], cwd).strip()
 
 
+def git_dir(cwd=None):
+    """The absolute .git folder of the work tree (a place for files git does not track)."""
+    return git(["rev-parse", "--absolute-git-dir"], cwd).strip()
+
+
 def exists(rev, cwd=None):
     """True if rev names a commit."""
     try:
