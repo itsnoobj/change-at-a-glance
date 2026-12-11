@@ -149,6 +149,30 @@ class Collect(unittest.TestCase):
         with chdir(r.path):
             self.assertIsNone(change.collect("HEAD~1...HEAD")["model"])
 
+    def test_model_from_head_if_head_is_not_checked_out(self):  # S9.5: `vchange pr N` from another branch
+        r = new_repo(self)
+        night = MODEL + "component night | Night jobs | Component | jobs/** | Runs at night\n"
+        r.commit("init", {"cli/main.py": "import core.c\n", "core/c.py": "x = 1\n", "arch.map": MODEL})
+        r.commit("S1.1 jobs", {"jobs/j.py": "import core.c\n"})
+        r.commit("S1.2 night", {"jobs/j.py": "import core.c\nz = 3\n", "arch.map": night})
+        r.commit("S1.3 broken map", {"arch.map": "component x\n"})
+        r.commit("S1.4 old lines only", {"arch.map": "cli: cli/**\n"})
+        r.git("checkout", "-q", "main~4")  # the work tree has the first arch.map: no night component
+        with chdir(r.path):
+            ch = change.collect("HEAD...main~2")
+            self.assertIn("night", ch["model"]["components"])  # the model of the head commit
+            self.assertNotIn("jobs/j.py", ch["drift"]["unmapped"])
+            self.assertIn("<b>Night jobs</b> · NEW", tm.markdown(ch))
+            (r.path / "arch.map").write_text(MODEL + "component wt | WT | Component | wt/** | work tree\n")
+            for spec in ("HEAD~0...HEAD", "HEAD...main~1", "HEAD...main"):  # HEAD, a bad map, no model
+                self.assertIn("wt", change.collect(spec)["model"]["components"], spec)
+            r.git("checkout", "-q", "arch.map")
+            with change.Cache() as cache:  # one cache, two models: each graph is built with its own model
+                a = change.collect("main~4...main~3", cache=cache)
+                b = change.collect("main~3...main~2", cache=cache)
+        self.assertEqual(a["diff"]["nodes"].get("jobs"), "added")
+        self.assertEqual(b["diff"]["nodes"].get("night"), "changed")
+        self.assertNotIn("jobs", b["diff"]["nodes"])
 
 if __name__ == "__main__":
     unittest.main()

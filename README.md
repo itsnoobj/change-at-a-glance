@@ -197,6 +197,8 @@ edge hosts -> gh | gh pr edit / glab mr update
 
 *Story S2.1 from `vchange history f2da993...HEAD`: the CLI (yellow) gets a new PR/MR publisher (green), which writes to GitHub/GitLab.*
 
+vchange uses the `arch.map` of the head commit of the range. If the head is the checked-out commit, it uses the file in the work tree, so an edit shows before you commit it. If the head has no model, it also uses the work tree: an old change shows in today's model.
+
 The render uses no LLM. An agent writes the model one time per repo: `vchange model --context` prints a compact dump (about 3,500 chars on this repo, no file contents). After that, the summary line shows `model: N unmapped files · M edges without a label` when the model is out of date, and `vchange model --check` exits 1 (for CI).
 
 ### How the diagram is made

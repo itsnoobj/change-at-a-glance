@@ -48,9 +48,22 @@ def lead_title(subject, tid=None):
     return f"{tid} {rest}".rstrip()
 
 
-def load_model(cwd=None):
-    """The model of arch.map in the root of the work tree (graph.parse_model;
-    an empty model if there is no arch.map)."""
+def load_model(cwd=None, rev=None):
+    """The model of arch.map (graph.parse_model; an empty model if there is no arch.map).
+
+    rev None, or the commit that is checked out: the arch.map of the work tree
+    (an edit shows before it is committed). Another rev: its own arch.map, so
+    `vchange pr N` from another branch and each history section use the model
+    of their head. If the arch.map of rev has no model ('component' lines) or
+    does not parse: the work tree (an old commit is shown in today's model).
+    """
+    if rev is not None and gitio.sha(rev, cwd) != gitio.sha("HEAD", cwd):
+        try:
+            m = graph.parse_model(gitio.show(rev, ARCH_MAP, cwd) or "")
+        except ValueError:
+            m = None
+        if m and m["components"]:
+            return m
     path = os.path.join(gitio.toplevel(cwd), ARCH_MAP)
     if not os.path.isfile(path):
         return graph.parse_model("")
@@ -87,12 +100,14 @@ class Cache:
                 return self.docs.get(sha, "")
         return ""
 
-    def graph(self, rev, comp):
-        if rev not in self.graphs:
+    def graph(self, rev, comp, key=None):
+        """The graph of rev with comp. key: what makes comp (the glob rules); a
+        graph is cached per (rev, key), so two models never share one."""
+        if (rev, key) not in self.graphs:
             if self.blobs is None:
                 self.blobs = gitio.BlobReader(self.cwd)
-            self.graphs[rev] = graph.build(self.tree(rev), self.read, comp)
-        return self.graphs[rev]
+            self.graphs[rev, key] = graph.build(self.tree(rev), self.read, comp)
+        return self.graphs[rev, key]
 
     def __enter__(self):
         return self
@@ -116,14 +131,15 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
     base, head, three = gitio.parse_range(spec)
     base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
-    model = load_model(cwd)
+    model = load_model(cwd, head)
     comp = graph.mapper(model["rules"])
+    key = tuple((n, rx.pattern) for n, rx in model["rules"])
     trees = subs = {"base": {}, "head": {}}
     if files:  # an empty change needs no parse of the whole repo
         revs = {"base": base_rev, "head": head}
         trees = {k: cache.tree(r) for k, r in revs.items()}
         subs = {k: cache.tree(r, "commit") for k, r in revs.items()}
-        graphs = {k: cache.graph(r, comp) for k, r in revs.items()}
+        graphs = {k: cache.graph(r, comp, key) for k, r in revs.items()}
     else:
         graphs = {k: {"nodes": set(), "edges": {}, "files": {}} for k in ("base", "head")}
     comps, changed = {}, set()
