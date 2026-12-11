@@ -10,6 +10,8 @@ import udiff
 
 BIG = 2000  # a file with more diff lines than this starts collapsed
 CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# bidi controls (Trojan Source, CVE-2021-42574), zero-width and other invisible format characters
+HIDDEN_RE = re.compile("[\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
 
 CSS = """
 :root { --add: #e6ffec; --add-ln: #ccffd8; --del: #ffebe9; --del-ln: #ffd7d5; --line: #d0d7de;
@@ -47,14 +49,24 @@ details.file:not([open]) .show { display: inline; }
 .none { background: var(--none); }
 .hunk, .meta { grid-column: 1 / -1; color: var(--muted); }
 .hunk { background: var(--hunk); }
+.ctl, .warn { color: #fff; background: #cf222e; border-radius: 3px; }
+.ctl { padding: 0 2px; } .warn { font: 600 11px system-ui, sans-serif; padding: 1px 6px; margin-left: 8px; }
 .msg { padding: 8px 10px; color: var(--muted); }
 """
 
 
 def esc(text):
-    """HTML text with control characters made visible (tabs stay tabs)."""
+    """HTML text with control characters made visible (tabs stay tabs). Bidi and
+    other invisible characters become a red <U+XXXX> marker."""
     vis = CTRL_RE.sub(lambda m: chr(0x2421 if m.group(0) == "\x7f" else 0x2400 + ord(m.group(0))), text)
-    return html.escape(vis, quote=False)
+    return HIDDEN_RE.sub(lambda m: f'<span class="ctl">&lt;U+{ord(m.group(0)):04X}&gt;</span>',
+                         html.escape(vis, quote=False))
+
+
+def hidden(pf):
+    """True if a parsed file has an invisible character in its path or diff lines."""
+    texts = [pf["old"] or "", pf["new"] or ""] + [t for h in pf["hunks"] for _, t in h["lines"]]
+    return any(HIDDEN_RE.search(t) for t in texts)
 
 
 def rows(hunk):
@@ -117,7 +129,8 @@ def file_block(i, f, pf):
     else:
         counts = f'<span class="note">{esc(counts)}</span>'
     big = lines > BIG
-    head = (f'<summary><span class="st {f["status"]}"></span>{esc(change.file_name(f))} {counts}'
+    warn = '<span class="warn">hidden characters</span>' if pf and hidden(pf) else ""
+    head = (f'<summary><span class="st {f["status"]}"></span>{esc(change.file_name(f))} {counts}{warn}'
             f'<span class="show">show ({lines:,} diff lines)</span></summary>')
     if pf is None:
         body = '<div class="msg">not in git diff output</div>'
@@ -150,7 +163,7 @@ def render(ch, diff_text):
         body.append('<p class="msg">no changes</p>')
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{esc('vchange ' + ch['range'] + ' files')}</title>\n<style>{CSS}</style>\n</head>\n<body>\n"
+            f"<title>{html.escape('vchange ' + ch['range'] + ' files', quote=False)}</title>\n<style>{CSS}</style>\n</head>\n<body>\n"
             f'<div class="top"><p class="summary">{esc(change.summary(ch)[0])}</p></div>\n'
             f'<nav class="toc"><details open><summary>Files</summary><ul>{"".join(toc)}</ul></details></nav>\n'
             f'<main>\n{"".join(body)}\n</main>\n</body>\n</html>\n')

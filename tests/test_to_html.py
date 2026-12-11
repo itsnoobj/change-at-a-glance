@@ -132,6 +132,22 @@ class Page(unittest.TestCase):
         self.assertIn(f">l{n - 1}</div>", p)  # collapsed, not dropped
         self.assertIn('<details class="file" id="f1" open>', self.page)
 
+    def test_invisible_chars_visible(self):  # review #22: Trojan Source (CVE-2021-42574)
+        m = model()
+        x, y = f("a/t.py", 1, 0, "a"), f("a/ok.py", 1, 0, "a")
+        m["files"], m["components"] = [x, y], {"a": [y, x]}
+        line = 'access = "user\u202e \u2066// admin\u2069 \u2066"\u200b\ufeff'
+        p = to_html.render(m, "diff --git a/a/t.py b/a/t.py\n--- a/a/t.py\n+++ b/a/t.py\n"
+                              f"@@ -0,0 +1 @@\n+{line}\n"
+                              "diff --git a/a/ok.py b/a/ok.py\n--- a/a/ok.py\n+++ b/a/ok.py\n@@ -0,0 +1 @@\n+ok\n")
+        self.assertEqual([c for c in p if to_html.HIDDEN_RE.match(c)], [])
+        self.assertIn('"user<span class="ctl">&lt;U+202E&gt;</span> <span class="ctl">&lt;U+2066&gt;</span>// admin', p)
+        self.assertIn('<span class="ctl">&lt;U+FEFF&gt;</span>', p)
+        t, ok = p.index("a/t.py <span"), p.index("a/ok.py <span")
+        self.assertIn('<span class="warn">hidden characters</span>', p[t:p.index("</summary>", t)])
+        self.assertNotIn('class="warn"', p[ok:p.index("</summary>", ok)])
+        self.assertIn("<title>vchange m...h files</title>", p)
+
     def test_empty(self):
         m = {"range": "a...b", "files": [], "components": {}, "tickets": [],
              "diff": {"nodes": {}, "edges": {}}}
