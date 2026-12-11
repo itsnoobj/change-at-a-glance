@@ -80,6 +80,71 @@ class Render(unittest.TestCase):
         self.assertIn("```\n\nNot in diagram (no imports): e +3 −2 · t +0 −4\n", md)
 
 
+def flow_model(files, edges, comp=None):
+    m = model(files)
+    m["flow"] = {"edges": edges, "comp": comp or {}}
+    return m
+
+
+class Flow(unittest.TestCase):  # S7.2
+    def test_nodes_edges_notes(self):
+        files = [f("cli/vchange", a=61, d=3), f("hosts/hosts.py", a=65, status="added"),
+                 f("old/x.py", status="removed"), f("tickets.md", a=2, d=2, comp="(root)"),
+                 f("tests/test_hosts.py", a=135), f("w/a.test.ts", a=1, d=1)]
+        edges = {("cli/vchange", "hosts/hosts.py"): ("added", ("hosts",)),
+                 ("cli/vchange", "git/gitio.py"): ("unchanged", ("gitio",)),
+                 ("cli/vchange", "old/x.py"): ("removed", ("a", "b", "c", "d", "e")),
+                 ("lib/u.py", "cli/vchange"): ("changed", ("main",))}
+        m = flow_model(files, edges, {"git/gitio.py": "git", "lib/u.py": "lib"})
+        nodes, shown, notes = tm.flow_view(m)
+        self.assertEqual(set(nodes), {"cli/vchange", "hosts/hosts.py", "old/x.py", "git/gitio.py", "lib/u.py"})
+        self.assertIsNone(nodes["git/gitio.py"])
+        self.assertEqual(notes, ["Not in diagram (no imports): tickets.md +2 −2",
+                                 "Tests changed: 2 files +136 −1"])
+        out = tm.render_flow(m, nodes, shown)
+        cli, hosts, gitio, x, u = (tm.node_id("f_", p) for p in
+                                   ("cli/vchange", "hosts/hosts.py", "git/gitio.py", "old/x.py", "lib/u.py"))
+        self.assertTrue(out.startswith("flowchart TD\n"))
+        self.assertIn(f'  subgraph {tm.node_id("s_", "cli")}["cli"]\n    {cli}["vchange +61 −3"]\n  end\n', out)
+        self.assertIn(f'    {gitio}["gitio.py"]\n', out)
+        self.assertIn(f'  {cli} -->|"gitio"| {gitio}\n  {cli} -->|"hosts"| {hosts}\n'
+                      f'  {cli} -.->|"a, b, c +2"| {x}\n  {u} -->|"main"| {cli}\n', out)
+        self.assertIn("  linkStyle 1 stroke:#059669,stroke-width:2px\n  linkStyle 2 stroke:#dc2626,"
+                      "stroke-width:2px\n  linkStyle 3 stroke:#d97706,stroke-width:2px\n"
+                      "  linkStyle 0 stroke:#9ca3af\n", out)
+        self.assertIn(f"  class {gitio},{u} unchanged\n", out)
+        self.assertIn(f"  class {x} removed\n", out)
+        self.assertNotIn("test", out)
+        self.assertEqual(len(tm.EDGE_RE.findall(out)), 4)
+        md = tm.flow_md(m)
+        self.assertTrue(md.startswith("```mermaid\nflowchart TD\n"))
+        self.assertTrue(md.endswith("```\n\nNot in diagram (no imports): tickets.md +2 −2\n\n"
+                                    "Tests changed: 2 files +136 −1\n"))
+
+    def test_no_edges(self):
+        m = flow_model([f("a/x.py"), f("tests/t.py")], {})
+        self.assertEqual(tm.flow_md(m), "No import edges between these files.\n\n"
+                         "Not in diagram (no imports): a/x.py +1 −0\n\nTests changed: 1 file +1 −0\n")
+        self.assertEqual(tm.flow_md(model([])), "No import edges between these files.\n")
+
+    def test_cap_keeps_biggest(self):
+        files = [f(f"a/m{i:02}.py", a=i + 1) for i in range(30)] + [f(f"b/n{i:02}.md") for i in range(12)]
+        edges = {(f"a/m{i:02}.py", f"lib/l{i:02}.py"): ("added", ("x",)) for i in range(30)}
+        m = flow_model(files, edges)
+        nodes, shown, notes = tm.flow_view(m)
+        self.assertEqual(len(nodes), 40)
+        self.assertEqual(sorted(p for p, v in nodes.items() if v)[0], "a/m10.py")  # m29..m10 kept
+        self.assertEqual(len(shown), 20)
+        self.assertEqual(notes[1], "Only the 20 biggest of 30 linked files are shown (max 40 file nodes).")
+        self.assertTrue(notes[0].endswith("b/n09.md +1 −0 · +2 more +2 −0"))
+        self.assertEqual(tm.flow_view(m), tm.flow_view(m))  # deterministic
+
+    def test_names_text(self):
+        self.assertEqual(tm.names_text(("a",)), "a")
+        self.assertEqual(tm.names_text(("a", "b", "c")), "a, b, c")
+        self.assertEqual(tm.names_text(("a", "b", "c", "d")), "a, b, c +1")
+
+
 class Table(unittest.TestCase):
     def test_table_rows(self):
         files = [f("b/z.py", a=3, d=2, comp="b_x"), f("a/n|ew.py", old="a/o*ld.py", comp="a"),
@@ -188,7 +253,24 @@ class MermaidRenders(unittest.TestCase):
             p = subprocess.run(["mmdc", "-q", "-i", src, "-o", svg], capture_output=True, text=True,
                                env={**os.environ, "PUPPETEER_EXECUTABLE_PATH": chrome()})
             self.assertEqual(p.returncode, 0, p.stderr[-500:])
-            self.assertNotIn("Syntax error", open(svg, encoding="utf-8").read())
+            with open(svg, encoding="utf-8") as fh:
+                self.assertNotIn("Syntax error", fh.read())
+
+    def test_nasty_flow_renders(self):  # S7.2: nasty file, component and imported names
+        files = [f(f"{n}/{n}", comp=n, status=s) for n, s in zip(NASTY, ["added", "removed", "changed"] * 6)]
+        edges = {(a["path"], b["path"]): (s, (a["path"], "*", "default", "x|y"))
+                 for a, b, s in zip(files, files[1:] + [f("grey/end")], ["added", "removed", "changed", "unchanged"] * 5)}
+        m = flow_model(files, edges, {"grey/end": "end"})
+        nodes, shown, _ = tm.flow_view(m)
+        with tempfile.TemporaryDirectory() as d:
+            src, svg = os.path.join(d, "x.mmd"), os.path.join(d, "x.svg")
+            with open(src, "w", encoding="utf-8") as fh:
+                fh.write(tm.render_flow(m, nodes, shown))
+            p = subprocess.run(["mmdc", "-q", "-i", src, "-o", svg], capture_output=True, text=True,
+                               env={**os.environ, "PUPPETEER_EXECUTABLE_PATH": chrome()})
+            self.assertEqual(p.returncode, 0, p.stderr[-500:])
+            with open(svg, encoding="utf-8") as fh:
+                self.assertNotIn("Syntax error", fh.read())
 
 
 if __name__ == "__main__":

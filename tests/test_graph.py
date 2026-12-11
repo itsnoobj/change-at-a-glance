@@ -62,7 +62,8 @@ class Python(unittest.TestCase):
         tree = set(files)
         imps = graph.py_imports(files["p/sub/m.py"])
         got = graph.resolve("p/sub/m.py", imps, tree)
-        self.assertEqual(got, {"p/sub/s.py", "p/t.py", "p/q.py", "p/sub/__init__.py"})
+        self.assertEqual(got, {"p/sub/s.py": ("s",), "p/t.py": ("t",), "p/q.py": ("r",),
+                               "p/sub/__init__.py": ("nothing",)})
 
     def test_src_layout_and_script_dir(self):
         g = build({"tools/run.py": "import pkg.core\nimport helper\n", "src/pkg/core.py": "",
@@ -156,8 +157,44 @@ class Counts(unittest.TestCase):
         g = build({"a/m.py": "import b.x\nimport b.y\nimport a.n\n", "a/n.py": "import b.x\n",
                    "b/x.py": "", "b/y.py": ""})
         self.assertEqual(g["edges"], {("a", "b"): 3})
-        self.assertEqual(g["files"], {("a/m.py", "b/x.py"), ("a/m.py", "b/y.py"),
-                                      ("a/m.py", "a/n.py"), ("a/n.py", "b/x.py")})
+        self.assertEqual(g["files"], {("a/m.py", "b/x.py"): ("b.x",), ("a/m.py", "b/y.py"): ("b.y",),
+                                      ("a/m.py", "a/n.py"): ("a.n",), ("a/n.py", "b/x.py"): ("b.x",)})
+
+    def test_names(self):  # S7.2: the imported names of each file edge
+        g = build({"a/m.py": "from b.x import f, g\nfrom b import y\nfrom .n import k\nimport b.z as q\n",
+                   "a/n.py": "", "b/__init__.py": "", "b/x.py": "", "b/y.py": "", "b/z.py": ""})
+        self.assertEqual(g["files"], {("a/m.py", "b/x.py"): ("f", "g"), ("a/m.py", "b/y.py"): ("y",),
+                                      ("a/m.py", "a/n.py"): ("k",), ("a/m.py", "b/z.py"): ("b.z",)})
+        g = build({"w/app.ts": JS.SRC + "import type { T } from './t'\nimport D, * as ns from './u'\n"
+                   "export { p as q, r } from './v'\nimport Z, { m } from './a'\n",
+                   "w/a.ts": "", "w/t.ts": "", "w/u.ts": "", "w/v.ts": "", "lib/b.ts": "", "lib/c.js": "",
+                   "lib/d.js": "", "lib/e.js": "", "style/x.css": ""})
+        self.assertEqual(g["files"], {
+            ("w/app.ts", "w/a.ts"): ("default", "m"), ("w/app.ts", "lib/b.ts"): ("b", "c"),
+            ("w/app.ts", "lib/c.js"): ("*",),
+            ("w/app.ts", "lib/d.js"): ("*",), ("w/app.ts", "lib/e.js"): ("*",),
+            ("w/app.ts", "w/t.ts"): ("T",), ("w/app.ts", "w/u.ts"): ("*", "default"),
+            ("w/app.ts", "w/v.ts"): ("p", "r")})
+
+
+class TestFiles(unittest.TestCase):
+    def test_is_test(self):
+        for p in ("tests/x.py", "a/test/y.js", "src/__tests__/z.ts", "a/test_m.py", "m_test.py",
+                  "w/a.test.tsx", "w/b.spec.js"):
+            self.assertTrue(graph.is_test(p), p)
+        self.assertEqual(graph.js_names(""), ("*",))
+        for p in ("testing/x.py", "a/contest.py", "a/tests.py", "latest/x.js", "w/test.ts", "spec.md"):
+            self.assertFalse(graph.is_test(p), p)
+
+    def test_file_diff(self):
+        base = {("a.py", "b.py"): ("f",), ("a.py", "c.py"): ("g",), ("x.py", "y.py"): ("h",),
+                ("old.py", "b.py"): ("f",), ("tests/t.py", "a.py"): ("a",), ("a.py", "d.py"): ("k",)}
+        head = {("a.py", "b.py"): ("f", "g"), ("a.py", "e.py"): ("e",), ("x.py", "y.py"): ("h",),
+                ("new.py", "b.py"): ("f",), ("tests/t.py", "a.py"): ("a", "b"), ("a.py", "d.py"): ("k",)}
+        d = graph.file_diff(base, head, {"a.py", "new.py"}, {"old.py": "new.py"})
+        self.assertEqual(d, {("a.py", "b.py"): ("changed", ("f", "g")), ("a.py", "c.py"): ("removed", ("g",)),
+                             ("a.py", "d.py"): ("unchanged", ("k",)), ("a.py", "e.py"): ("added", ("e",)),
+                             ("new.py", "b.py"): ("unchanged", ("f",))})
 
 
 if __name__ == "__main__":

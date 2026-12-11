@@ -3,10 +3,14 @@ import hashlib
 import re
 
 import change
+import graph
 
 BUDGET = 50_000  # chars of Mermaid: Mermaid's default maxTextSize; GitHub bodies max 65,536
 MAX_EDGES = 499  # Mermaid's default maxEdges is 500 and it refuses 500
 MAX_ROWS = 50  # file rows in the Markdown table under the diagram
+MAX_FILES = 40  # file nodes in the file flow diagram
+MAX_NAMES = 3  # imported names on one file edge, then +k
+MAX_LISTED = 10  # files in the "Not in diagram" line, then +k more
 EDGE_RE = re.compile(r"^  [cf]_\w+ -(?:-|\.-)>(?:\|[^|\n]*\|)? [cf]_\w+$", re.M)
 STYLE = {"added": "fill:#d1fae5,stroke:#059669",
          "removed": "fill:#fee2e2,stroke:#dc2626",
@@ -15,6 +19,8 @@ STYLE = {"added": "fill:#d1fae5,stroke:#059669",
 EDGE = {"added": "stroke:#059669,stroke-width:2px",
         "removed": "stroke:#dc2626,stroke-width:2px",
         "changed": "stroke:#d97706,stroke-width:2px"}
+FLOW_EDGE = dict(EDGE, unchanged="stroke:#9ca3af")
+GROUP = "fill:#ffffff,stroke:#d1d5db,color:#374151"
 MD_SPECIAL = re.compile(r"([\\`*_\[\]<>|~#&])")
 
 
@@ -28,7 +34,12 @@ def label(text):
 
 def comp_id(name):
     """Stable node ID for a component: a prefix plus a short sha1 (no name text, so no clash)."""
-    return "c_" + hashlib.sha1(name.encode()).hexdigest()[:10]
+    return node_id("c_", name)
+
+
+def node_id(prefix, name):
+    """Stable node ID: a prefix plus a short sha1 of the name."""
+    return prefix + hashlib.sha1(name.encode()).hexdigest()[:10]
 
 
 def size(f):
@@ -130,13 +141,19 @@ def fit(ch, budget=BUDGET):
     return text
 
 
-def not_shown(items):
-    """'Not in diagram (no imports): a +1 −0 · b +2 −2' for [(name, files)], or ''."""
+def not_shown(items, cap=None):
+    """'Not in diagram (no imports): a +1 −0 · b +2 −2' for [(name, files)], or ''.
+
+    cap: max names, then '+K more'.
+    """
     items = [(n, fs) for n, fs in items if fs]
     if not items:
         return ""
+    shown = items[:cap] if cap else items
+    more = items[len(shown):]
     return "Not in diagram (no imports): " + " \u00b7 ".join(
-        f"{md_cell(n)} {change.sum_lines(fs)}" for n, fs in items)
+        [f"{md_cell(n)} {change.sum_lines(fs)}" for n, fs in shown]
+        + ([f"+{len(more)} more {change.sum_lines([f for _, fs in more for f in fs])}"] if more else []))
 
 
 def components_md(ch, text):
@@ -146,6 +163,84 @@ def components_md(ch, text):
     out = ["```mermaid\n" + text + "```"] if edges else ["No import edges between these components."]
     note = not_shown((c, ch["components"].get(c, [])) for c in isolated)
     return "\n\n".join(out + ([note] if note else [])) + "\n"
+
+
+def names_text(names):
+    """The label of a file edge: max MAX_NAMES imported names, then +k."""
+    more = len(names) - MAX_NAMES
+    return ", ".join(names[:MAX_NAMES]) + (f" +{more}" if more > 0 else "")
+
+
+def flow_view(ch, cap=MAX_FILES):
+    """(nodes, edges, notes) of the file flow diagram.
+
+    nodes: {path: changed file dict, or None for an unchanged neighbor};
+    edges: [((a, b), (status, names))]; notes: Markdown lines for under it.
+    Test files are left out. Over cap nodes: only the changed files with
+    the most changed lines (and their neighbors) are kept.
+    """
+    files = {f["path"]: f for f in ch["files"]}
+    tests = [f for f in ch["files"] if graph.is_test(f["path"])]
+    flow = ch.get("flow", {}).get("edges", {})
+    linked = {p for e in flow for p in e}
+    cands = sorted((f for p, f in files.items() if p in linked and not graph.is_test(p)),
+                   key=lambda f: (-size(f), f["path"]))
+    nodes = {}
+    for k, f in enumerate(cands):
+        p = f["path"]
+        more = {q for e in flow if p in e for q in e if q not in files}
+        if k and len(set(nodes) | more | {p}) > cap:
+            break
+        nodes[p] = f
+        nodes.update((q, None) for q in more if q not in nodes)
+    edges = [(e, v) for e, v in sorted(flow.items()) if e[0] in nodes and e[1] in nodes]
+    kept = sum(1 for f in nodes.values() if f)
+    rest = sorted((f for p, f in files.items() if p not in linked and not graph.is_test(p)),
+                  key=lambda f: f["path"])
+    notes = [not_shown([(f["path"], [f]) for f in rest], MAX_LISTED)]
+    if kept < len(cands):
+        notes.append(f"Only the {kept} biggest of {len(cands)} linked files are shown"
+                     f" (max {cap} file nodes).")
+    if tests:
+        notes.append(f"Tests changed: {len(tests)} file{'' if len(tests) == 1 else 's'}"
+                     f" {change.sum_lines(tests)}")
+    return nodes, edges, [n for n in notes if n]
+
+
+def render_flow(ch, nodes, edges):
+    """Mermaid text (no fence) of the file flow: files grouped by component,
+    import edges labelled with the imported names."""
+    comp = ch.get("flow", {}).get("comp", {})
+    out = ["flowchart TD"] + [f"  classDef {k} {v}" for k, v in STYLE.items()]
+    groups, classes = {}, {k: [] for k in STYLE}
+    for p, f in nodes.items():
+        groups.setdefault(f["component"] if f else comp.get(p, graph.component(p)), []).append(p)
+    for name in sorted(groups):
+        out.append(f"  subgraph {node_id('s_', name)}[{label(name)}]")
+        for p in sorted(groups[name]):
+            f = nodes[p]
+            text = p.rsplit("/", 1)[-1] + (f" {change.fmt_lines(f)}" if f else "")
+            out.append(f"    {node_id('f_', p)}[{label(text)}]")
+            classes[f["status"] if f else "unchanged"].append(node_id("f_", p))
+        out.append("  end")
+    styles = {k: [] for k in FLOW_EDGE}
+    for i, ((a, b), (s, names)) in enumerate(edges):
+        arrow = "-.->" if s == "removed" else "-->"
+        out.append(f"  {node_id('f_', a)} {arrow}|{label(names_text(names))}| {node_id('f_', b)}")
+        styles[s].append(str(i))
+    out += [f"  linkStyle {','.join(ix)} {FLOW_EDGE[k]}" for k, ix in styles.items() if ix]
+    out += [f"  class {','.join(ids)} {k}" for k, ids in classes.items() if ids]
+    out += [f"  style {node_id('s_', name)} {GROUP}" for name in sorted(groups)]
+    return "\n".join(out) + "\n"
+
+
+def flow_md(ch, cap=MAX_FILES):
+    """The file flow diagram as Markdown: the fence (none if no file import
+    edge), then the lines of what is not in it."""
+    nodes, edges, notes = flow_view(ch, cap)
+    out = (["```mermaid\n" + render_flow(ch, nodes, edges) + "```"] if edges
+           else ["No import edges between these files."])
+    return "\n\n".join(out + notes) + "\n"
 
 
 def md_cell(text):

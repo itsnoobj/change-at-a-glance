@@ -94,6 +94,19 @@ class Model(unittest.TestCase):
         self.assertIn(f"| `vendor/sub` | submodule {old[:7]} |", to_mermaid.table(ch))
 
 
+    def test_flow(self):  # S7.2: file edges at base and head, renames followed, tests left out
+        r = new_repo(self)
+        body = "".join(f"V{i} = {i}\n" for i in range(20))
+        r.commit("init", {"a/old.py": "from b.lib import f\n" + body, "b/lib.py": "def f(): pass\ndef g(): pass\n",
+                          "c/u.py": "import b.lib\n", "tests/t.py": "import b.lib\n"})
+        r.commit("change", {"b/lib.py": "def f(): pass\ndef g(): pass\nX = 1\n", "a/new.py": "from b.lib import f, g\n" + body,
+                            "tests/t.py": "import b.lib\nimport a.new\n"},
+                 rename=[("a/old.py", "a/new.py")])
+        ch = change.collect("HEAD~1..HEAD", cwd=str(r.path))
+        self.assertEqual(ch["flow"]["edges"], {("a/new.py", "b/lib.py"): ("changed", ("f", "g")),
+                                               ("c/u.py", "b/lib.py"): ("unchanged", ("b.lib",))})
+        self.assertEqual(ch["flow"]["comp"], {"a/new.py": "a", "b/lib.py": "b", "c/u.py": "c"})
+
     def test_empty_change_skips_parse(self):  # review #19
         r = new_repo(self)
         r.commit("init", {"a/x.py": "import b.y\n", "b/y.py": ""})

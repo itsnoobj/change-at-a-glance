@@ -114,7 +114,7 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
         subs = {k: cache.tree(r, "commit") for k, r in revs.items()}
         graphs = {k: cache.graph(r, comp) for k, r in revs.items()}
     else:
-        graphs = {k: {"nodes": set(), "edges": {}, "files": set()} for k in ("base", "head")}
+        graphs = {k: {"nodes": set(), "edges": {}, "files": {}} for k in ("base", "head")}
     comps, changed = {}, set()
     for f in files:
         f["component"] = comp(f["path"])
@@ -125,11 +125,14 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
                        "removed" if f["path"] not in trees["head"] and not new else "changed")
         comps.setdefault(f["component"], []).append(f)
         changed |= {f["component"], comp(f["old"])}
+    flow = graph.file_diff(graphs["base"]["files"], graphs["head"]["files"],
+                           {f["path"] for f in files}, {f["old"]: f["path"] for f in files if f["old"] != f["path"]})
     known = known_ids(head, cwd)
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd), known=known)
     return {"range": label or spec, "base": base, "head": head, "files": files, "components": comps, "tickets": tickets,
-            "diff": graph.diff(graphs["base"], graphs["head"], changed)}
+            "diff": graph.diff(graphs["base"], graphs["head"], changed),
+            "flow": {"edges": flow, "comp": {p: comp(p) for e in flow for p in e}}}
 
 
 def fmt_lines(f):

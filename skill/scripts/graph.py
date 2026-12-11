@@ -7,7 +7,7 @@ ROOT = "(root)"
 PY_EXT = (".py",)
 JS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 JS_TRY = (".ts", ".tsx", ".js", ".jsx", ".mjs")
-JS_RE = re.compile(r"""\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"\n]+)['"]"""
+JS_RE = re.compile(r"""\b(?:import|export)\s([^'"`;]*?)\bfrom\s*['"]([^'"\n]+)['"]"""
                    r"""|\bimport\s*\(?\s*['"]([^'"\n]+)['"]"""
                    r"""|\brequire\s*\(\s*['"]([^'"\n]+)['"]\s*\)""")
 
@@ -104,20 +104,45 @@ def strip_js_comments(text):
                            " " if m.group(0)[:2] == "/*" else m.group(0), text)
 
 
-def js_imports(text):
-    """Import specifiers from JS/TS source (relative ones only), comments ignored."""
+def js_names(clause):
+    """Imported names of an import/export clause: named ones, 'default', or '*'."""
+    clause = re.sub(r"^\s*type\s+(?=[\w{*])", "", clause or "")
+    names = []
+    head, brace, rest = clause.partition("{")
+    for part in head.split(","):  # `D`, `* as ns`, `*`
+        if part.strip():
+            names.append("*" if part.strip().startswith("*") else "default")
+    if not (head.strip() or brace):
+        names.append("*")
+    for part in rest.split("}", 1)[0].split(","):
+        name = re.sub(r"^\s*type\s+", "", part).split(" as ")[0].strip()
+        if name:
+            names.append(name)
+    return tuple(names)
+
+
+def js_import_names(text):
+    """[(specifier, names)] from JS/TS source (relative ones only), comments ignored.
+
+    A side-effect import, import() and require() import '*'.
+    """
     out = []
     for m in JS_RE.finditer(strip_js_comments(text)):
-        spec = next(g for g in m.groups() if g)
+        clause, spec = m.group(1), m.group(2) or m.group(3) or m.group(4)
         if spec.startswith("."):
-            out.append(spec)
+            out.append((spec, js_names(clause) if m.group(2) else ("*",)))
     return out
+
+
+def js_imports(text):
+    """Import specifiers from JS/TS source (relative ones only), comments ignored."""
+    return [spec for spec, _ in js_import_names(text)]
 
 
 def raw_imports(path, data):
     """Imports of one file. A file with no extension counts only with a python shebang."""
     if path.endswith(JS_EXT):
-        return js_imports(data.decode("utf-8", "replace"))
+        return js_import_names(data.decode("utf-8", "replace"))
     if not path.endswith(PY_EXT) and not re.match(rb"#![^\n]*python", data):
         return []
     return py_imports(data.decode("utf-8", "replace"))
@@ -134,7 +159,9 @@ def _py_file(base_dir, parts, files):
 
 
 def resolve_py(path, imp, files):
-    """Repo paths that one Python import refers to.
+    """{repo path: imported names} for one Python import.
+
+    Names: the names of `from x import a, b`, or the module of `import x`.
 
     Absolute imports are tried from the repo root, src/, and the file's own
     folder only. No guess by name suffix: a false edge is worse than none.
@@ -148,41 +175,48 @@ def resolve_py(path, imp, files):
         roots = [d]
     else:
         roots = ["", "src", posixpath.dirname(path)]  # repo root, src layout, script dir
+    whole = set(names) or {"." * level + module}
     for root in roots:
-        hits = [h for h in (_py_file(root, mod + [n], files) for n in names) if h]
+        hits = {}
+        for n in names:
+            h = _py_file(root, mod + [n], files)
+            if h:
+                hits.setdefault(h, set()).add(n)
         if not hits:
             for k in range(len(mod), 0, -1):  # longest module prefix that exists
                 h = _py_file(root, mod[:k], files)
                 if h:
-                    hits = [h]
+                    hits = {h: whole}
                     break
         if not hits and level and not mod:  # from . import name (name in __init__)
             h = _py_file(root, [], files)
-            hits = [h] if h else []
+            hits = {h: whole} if h else {}
         if hits:
             return hits
-    return []
+    return {}
 
 
-def resolve_js(path, spec, files):
+def resolve_js(path, imp, files):
+    """{repo path: imported names} for one JS/TS import (spec, names)."""
+    spec, names = imp
     p = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
     if p.startswith("../") or p == "..":
-        return []
+        return {}
     for cand in [p] + [p + e for e in JS_TRY] + [p + "/index" + e for e in JS_TRY]:
         if cand in files:
-            return [cand]
-    return []
+            return {cand: set(names)}
+    return {}
 
 
 def resolve(path, imports, files):
-    out = set()
+    """{imported repo path: sorted tuple of imported names} of one file."""
+    out = {}
     for imp in imports:
-        if path.endswith(JS_EXT):
-            out.update(resolve_js(path, imp, files))
-        else:
-            out.update(resolve_py(path, imp, files))
-    out.discard(path)
-    return out
+        hits = resolve_js(path, imp, files) if path.endswith(JS_EXT) else resolve_py(path, imp, files)
+        for t, names in hits.items():
+            out.setdefault(t, set()).update(names)
+    out.pop(path, None)
+    return {t: tuple(sorted(n)) for t, n in out.items()}
 
 
 def build(tree, read, comp=component):
@@ -190,17 +224,18 @@ def build(tree, read, comp=component):
 
     tree: {path: blob sha}; read(path, sha) -> raw imports (cached by the caller);
     comp: path -> component. Returns {"nodes": set, "edges": {(a, b): n},
-    "files": set of (file, imported file)}. n: the file imports that make the edge.
+    "files": {(file, imported file): imported names}}. n: the file imports
+    that make the edge.
     """
     files = set(tree)
     nodes = {comp(p) for p in files}
-    edges, links = {}, set()
+    edges, links = {}, {}
     for p in sorted(files):
         if not supported(p):
             continue
         a = comp(p)
-        for t in sorted(resolve(p, read(p, tree[p]), files)):
-            links.add((p, t))
+        for t, names in sorted(resolve(p, read(p, tree[p]), files).items()):
+            links[p, t] = names
             b = comp(t)
             if a != b:
                 edges[a, b] = edges.get((a, b), 0) + 1
@@ -234,3 +269,37 @@ def diff(base, head, changed):
             edges[e], counts[e] = s, (nb, nh)
     shown = touched | {c for e in edges for c in e}
     return {"nodes": {c: status[c] for c in shown}, "edges": edges, "counts": counts}
+
+
+TEST_DIRS = {"tests", "test", "__tests__"}
+TEST_NAME = re.compile(r"test_[^/]*\.py|[^/]*_test\.py|[^/]*\.(?:test|spec)\.[^/]+")
+
+
+def is_test(path):
+    """A test file: under tests/, test/ or __tests__/, or named test_*.py,
+    *_test.py, *.test.* or *.spec.*."""
+    parts = path.split("/")
+    return bool(TEST_DIRS & set(parts[:-1]) or TEST_NAME.fullmatch(parts[-1]))
+
+
+def file_diff(base, head, changed, renames=None):
+    """Diff two file graphs ({(file, imported file): names}).
+
+    changed: paths of the changed files (head path; base path if removed).
+    renames: {old path: new path}: a base edge of a renamed file counts as
+    an edge of the new path. Only edges that touch a changed file, and no
+    edge of a test file. Returns {(a, b): (status, names)}: names at head
+    (at base for a removed edge). Status: added, removed, changed (other
+    names), unchanged.
+    """
+    ren = renames or {}
+    old = {(ren.get(a, a), ren.get(b, b)): n for (a, b), n in base.items()}
+    out = {}
+    for e in sorted(set(old) | set(head)):
+        if not set(e) & changed or is_test(e[0]) or is_test(e[1]):
+            continue
+        nb, nh = old.get(e), head.get(e)
+        s = ("added" if nb is None else "removed" if nh is None else
+             "changed" if nb != nh else "unchanged")
+        out[e] = (s, nb if nh is None else nh)
+    return out

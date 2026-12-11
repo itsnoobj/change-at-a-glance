@@ -90,9 +90,9 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   > dod: for S2.1 on this repo, the page shows `cli/vchange → hosts.py` as a green edge labelled with the imported names, and the component diagram has no isolated boxes
   - [x] 📘 🟢 **S7.1 Cleaner component diagram** — top-down layout, hide components with no edge (list them in one line under the diagram), edge label = number of file imports
     > dod: S2.1 diagram has no `(root)` or `tests` box; the line under it names them with their +/−
-  - [ ] 📘 🟡 **S7.2 File flow diagram** — changed files + their direct import neighbours (grey), grouped by component; edges = file imports labelled with imported names; added edges green, removed red dashed
+  - [x] 📘 🟢 **S7.2 File flow diagram** — changed files + their direct import neighbours (grey), grouped by component; edges = file imports labelled with imported names; added edges green, removed red dashed
     > dod: S2.1 shows `vchange → hosts.py` green with its imported names; unchanged neighbours grey; renders with mmdc
-  - [ ] 📘 ⚪ **S7.3 Use both diagrams in history, report, diff and pr** — section order: component diagram, file flow, file table
+  - [ ] 📘 🟡 **S7.3 Use both diagrams in history, report, diff and pr** — section order: component diagram, file flow, file table
     > dod: history.md for this repo renders all blocks with mmdc; PR body stays under the size budget
   - [ ] 📘 ⚪ **S7.4 Devil's advocate pass on E7** — independent review; fix what is real — blocked by: S7.3
     > dod: findings appended to docs/review.md, each fixed or answered
