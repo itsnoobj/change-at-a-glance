@@ -171,6 +171,22 @@ class Page(unittest.TestCase):
         self.assertIn('<span class="note">type change: file \u2192 symlink</span>', p)
         self.assertEqual(to_html.kind("160000"), "submodule")
 
+    def test_crlf_file(self):  # review #27: no ␍ on each row when all lines end in CRLF
+        m = model()
+        x, y = f("w.txt", 1, 1, "a"), f("mix.txt", 1, 1, "a")
+        m["files"], m["components"] = [x, y], {"a": [x, y]}
+        p = to_html.render(m, "diff --git a/w.txt b/w.txt\n--- a/w.txt\n+++ b/w.txt\n"
+                              "@@ -1,2 +1,2 @@\n x\r\n-y\r\n+z\r\n"
+                              "diff --git a/mix.txt b/mix.txt\n--- a/mix.txt\n+++ b/mix.txt\n"
+                              "@@ -1 +1 @@\n-y\r\n+y\n")
+        w = p[p.index("w.txt <span"):]
+        self.assertIn('<div class="c ">x</div>', w)
+        self.assertIn('<div class="c add">z</div>', w)
+        self.assertIn('<span class="note">CRLF</span>', w[:w.index("</summary>")])
+        mix = p[p.index("mix.txt <span"):p.index("w.txt <span")]
+        self.assertIn('<div class="c del">y␍</div>', mix)
+        self.assertNotIn("CRLF", mix)
+
     def test_empty(self):
         m = {"range": "a...b", "files": [], "components": {}, "tickets": [],
              "diff": {"nodes": {}, "edges": {}}}

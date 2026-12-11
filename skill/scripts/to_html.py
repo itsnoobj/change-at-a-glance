@@ -149,6 +149,18 @@ def merged(files):
     return out
 
 
+def crlf(pf):
+    """If every diff line of a parsed file ends in CR (a CRLF file), remove one CR
+    from each line and return True. A file with mixed endings keeps its ␍ marks."""
+    lines = [h["lines"] for h in pf["hunks"]]
+    texts = [t for ls in lines for k, t in ls if k != "\\"]
+    if not texts or not all(t.endswith("\r") for t in texts):
+        return False
+    for ls in lines:
+        ls[:] = [(k, t if k == "\\" else t[:-1]) for k, t in ls]
+    return True
+
+
 def file_block(i, f, pf):
     """One <details> per file: header, then the split diff (collapsed if big)."""
     lines = udiff.size(pf) if pf else 0
@@ -160,6 +172,8 @@ def file_block(i, f, pf):
         counts = f'<span class="note">{esc(counts)}</span>'
     big = lines > BIG
     warn = '<span class="warn">hidden characters</span>' if pf and hidden(pf) else ""
+    if pf and crlf(pf):
+        warn = ' <span class="note">CRLF</span>' + warn
     if pf and pf.get("type"):
         warn = f' <span class="note">type change: {esc(pf["type"])}</span>' + warn
     head = (f'<summary><span class="st {f["status"]}"></span>{esc(change.file_name(f))} {counts}{warn}'
