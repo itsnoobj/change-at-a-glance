@@ -121,18 +121,17 @@ Or skip the LLM: type `! vchange diff` in Claude Code, or run it in any terminal
 
 ~~~text
 vchange main...HEAD: 9 files +416 −11 · components 4 changed, 1 added, 0 removed · edges +1 −0 · Tickets: S2.1, S2.2, S2.3
-Legend: green = added · red = removed · yellow = changed · grey = unchanged · dashed arrow = removed import
 
-### Components
+### Architecture
 
 ```mermaid
 flowchart TD
   ...
 ```
 
-Not in diagram (no imports to or from other components): (root) +2 −2 · tests +73 −76
+Not in diagram (tests, docs): Tests +73 −76 · Docs +2 −2
 
-### File flow
+<details><summary>File flow</summary>
 
 ```mermaid
 flowchart TD
@@ -141,15 +140,12 @@ flowchart TD
 
 Tests changed: 4 files +73 −76
 
-### Files
-
-| component | file | +/− |
-|---|---|---|
-| hosts | `skill/scripts/hosts.py` | +77 −0 |
+</details>
 ~~~
 
 - Line 1 is the summary. Agents read only this line. Every command prints it as line 1 (`report` and `open` print the `arch.md` path on line 2, `history` prints the `history.md` path on line 2, `--dry-run` prints the new body after it). `vchange diff | head -1` exits 0 with no error.
-- `vchange diff`, `vchange pr` and `vchange mr` put a table of the changed files under the diagram. The biggest files (lines changed) come first, then the rows go by path. The table has max 50 rows, then `+K more files`. `arch.md` and each section of `history.md` have the same table.
+- `vchange diff`, `vchange pr` and `vchange mr` write the same text: the summary line, `### Architecture`, and the file flow in a closed `<details>` block. They have no file table. If the two diagrams are too large, the file flow goes first.
+- `arch.md` and each section of `history.md` have a table of the changed files under the diagrams. The biggest files (lines changed) come first, then the rows go by path. The table has max 50 rows, then `+K more files`.
 - Ticket IDs (`E1`, `S1.2`, `T1.2.3`) come from the head branch name and the commit messages. If `tickets.md` exists at head, only IDs in it count. If not, an ID must have a dot (`S1.2`, not `S3`), because `S3`, `E2`, `T4` are common words. They connect the change to the stories in a [tickets-at-a-glance](https://github.com/itsnoobj/tickets-at-a-glance) `tickets.md`.
 - GitHub and GitLab show the Mermaid block as a picture. No image host is necessary.
 
@@ -183,6 +179,25 @@ core: src/core/**, lib/*.py
 ```
 
 This repo has its own [`arch.map`](arch.map).
+
+### The architecture model (C4 style)
+
+`arch.map` can also hold a small [C4](https://c4model.com)-style model: a person, the software system, its components, the external systems, and a verb on each arrow. If it has `component` lines, the component diagram uses the model. Each box shows its name, `[type]`, one line of responsibility, and `+N −M` if it changed. A new arrow is thick green with `NEW:`. A removed one is red and dashed with `REMOVED:`.
+
+```text
+system vchange | vchange
+person dev | Developer / coding agent | Person
+external gh | GitHub / GitLab | External: gh, glab
+component hosts | PR/MR publisher | Component | skill/scripts/hosts.py | Puts the diagram block in the PR body
+edge cli -> hosts | publishes diagram
+edge hosts -> gh | gh pr edit / glab mr update
+```
+
+![The C4-style diagram of story S2.1 in this repo: the new PR/MR publisher, in green](docs/img/c4.png)
+
+*Story S2.1 from `vchange history f2da993...HEAD`: the CLI (yellow) gets a new PR/MR publisher (green), which writes to GitHub/GitLab.*
+
+The render uses no LLM. An agent writes the model one time per repo: `vchange model --context` prints a compact dump (about 3,500 chars on this repo, no file contents). After that, the summary line shows `model: N unmapped files · M edges without a label` when the model is out of date, and `vchange model --check` exits 1 (for CI).
 
 ### How the diagram is made
 

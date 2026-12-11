@@ -226,6 +226,36 @@ class Sections(unittest.TestCase):  # S7.3
         self.assertIn("components, file flow diagram dropped", big_model_text.splitlines()[0])
 
 
+class PrBody(unittest.TestCase):  # S9.4: summary, ### Architecture, file flow in <details>, no table
+    def m(self):
+        files = [f("a/x.py", a=5), f("b/y.py")]
+        m = flow_model(files, {("a/x.py", "b/y.py"): ("added", ("y",))})
+        m["diff"] = {"nodes": {"a": "changed", "b": "changed"}, "edges": {("a", "b"): "added"},
+                     "counts": {("a", "b"): (0, 1)}}
+        return m
+
+    def test_parts(self):
+        m = self.m()
+        out = tm.pr_body(m)
+        first, rest = out.split("\n", 1)
+        self.assertTrue(first.startswith("vchange x..y: 2 files"))
+        self.assertTrue(rest.startswith("\n### Architecture\n\n" + tm.COMP_KEY + "\n\n```mermaid\n"))
+        self.assertIn("\n<details><summary>File flow</summary>\n\n" + tm.FLOW_KEY + "\n\n```mermaid\n", out)
+        self.assertTrue(out.endswith("```\n\n</details>\n"))
+        self.assertNotIn("| component | file |", out)
+        self.assertNotIn("Legend:", out)
+        self.assertEqual(out, tm.pr_body(self.m()))
+
+    def test_flow_dropped_first(self):
+        m = self.m()
+        comp = len(tm.components_md(m, tm.render(m)))
+        out = tm.pr_body(m, budget=comp + 10)
+        self.assertEqual(out.count("```mermaid"), 1)
+        self.assertNotIn("<details>", out)
+        self.assertIn("\nNot shown: the two diagrams are larger than", out)
+        self.assertIn("file flow diagram dropped", out.splitlines()[0])
+
+
 class Table(unittest.TestCase):
     def test_table_rows(self):
         files = [f("b/z.py", a=3, d=2, comp="b_x"), f("a/n|ew.py", old="a/o*ld.py", comp="a"),

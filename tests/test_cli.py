@@ -28,10 +28,10 @@ class Diff(Base):
         self.assertNotIn("```mermaid", out)  # S7.1: no import edge, so no diagram
         self.assertIn("Not in diagram (no imports to or from other components): api +3 \u22120 · lib +1 \u22120\n", out)
         self.assertNotIn("subgraph", out)
-        self.assertIn("| api | `api/x.py` | +3 \u22120 |", out)  # S5: file table under the diagram
-        self.assertIn("| lib | `lib/b.bin` | binary |", out)
-        self.assertIn("| lib | `lib/z.js` | +1 \u22120 |", out)
-        self.assertTrue(out.endswith("|\n"))
+        self.assertNotIn("| component | file |", out)  # S9.4: diff = the PR body, no file table
+        self.assertIn("<details><summary>File flow</summary>\n\nNo import edges between these files.\n\n"
+                      "Not in diagram (no imports): api/x.py +3 \u22120 · lib/b.bin +0 \u22120 · lib/z.js +1 \u22120\n", out)
+        self.assertTrue(out.endswith("\n</details>\n"))
         self.assertTrue(out.startswith("vchange HEAD~3..HEAD: 3 files"))
 
     def test_deterministic(self):
@@ -223,7 +223,8 @@ class Edges(unittest.TestCase):
         self.assertIn(f"class {C('old')} removed", out)
         self.assertIn(f"class {C('core')} unchanged", out)
         self.assertIn("components 1 changed, 1 added, 1 removed · edges +1 \u22121", lines[0])
-        self.assertTrue(lines[1].startswith("Legend: green = added"))
+        self.assertEqual(lines[1:4], ["", "### Architecture", ""])  # S9.4: the same as the PR body
+        self.assertNotIn("| component | file |", out)
 
 
     def test_dod_s1_4(self):

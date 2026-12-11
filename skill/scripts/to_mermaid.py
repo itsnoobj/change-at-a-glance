@@ -340,24 +340,40 @@ def table(ch, cap=MAX_ROWS):
     return "\n".join(out) + "\n"
 
 
-def sections(ch, budget=BUDGET, files=True):
-    """### Components, ### File flow and (files) ### Files, as Markdown.
-
-    The two diagrams together get at most budget chars: if they are larger,
-    the file flow diagram is dropped. Call it before change.summary(): it
-    sets the ch["reduced"] note of the summary line.
-    """
+def diagrams(ch, budget=BUDGET):
+    """(component Markdown, file flow Markdown or None). The two diagrams together
+    get at most budget chars: if they are larger, the file flow is dropped (None),
+    and the ch["reduced"] note says so. Call it before change.summary()."""
     comp = components_md(ch, fit(ch, budget))
     flow = flow_md(ch)
     if len(comp) + len(flow) > budget:
-        flow = (f"Not shown: the two diagrams are larger than {budget:,} chars."
-                " The component diagram stays.\n")
+        flow = None
         ch["reduced"] = (ch["reduced"] + ", " if ch["reduced"] else
                          f"reduced to fit {budget:,} chars: ") + "file flow diagram dropped"
-    out = ["### Components", "", comp, "### File flow", "", flow]
+    return comp, flow
+
+
+def dropped(budget):
+    return f"Not shown: the two diagrams are larger than {budget:,} chars. The component diagram stays.\n"
+
+
+def sections(ch, budget=BUDGET, files=True):
+    """### Components, ### File flow and (files) ### Files, as Markdown (see diagrams())."""
+    comp, flow = diagrams(ch, budget)
+    out = ["### Components", "", comp, "### File flow", "", flow or dropped(budget)]
     rows = table(ch) if files else ""
     if rows:
         out += ["### Files", "", rows]
+    return "\n".join(out)
+
+
+def pr_body(ch, budget=BUDGET):
+    """The PR/MR block and `vchange diff`: the summary line, ### Architecture with
+    the component (C4) diagram, then the file flow in a closed <details>. No file table."""
+    comp, flow = diagrams(ch, budget)
+    out = [change.summary(ch)[0], "", "### Architecture", "", comp]
+    out += (["<details><summary>File flow</summary>", "", flow, "</details>", ""] if flow
+            else [dropped(budget)])
     return "\n".join(out)
 
 
