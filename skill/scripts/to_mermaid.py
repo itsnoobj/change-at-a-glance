@@ -45,6 +45,23 @@ def file_label(f):
     return f"{name}\u00a0{change.fmt_lines(f)}".replace(" \u2212", "\u00a0\u2212")  # no wrap
 
 
+def size(f):
+    """Lines changed in a file (0 for binary)."""
+    return (f["added"] or 0) + (f["deleted"] or 0)
+
+
+def nbsp_lines(files):
+    """'\u00a0+A\u00a0\u2212D' summed over files."""
+    a, d = sum(f["added"] or 0 for f in files), sum(f["deleted"] or 0 for f in files)
+    return f"\u00a0+{a}\u00a0\u2212{d}"
+
+
+def same_status(files):
+    """The status all files share, else 'changed'."""
+    st = {f["status"] for f in files}
+    return st.pop() if len(st) == 1 else "changed"
+
+
 def render(ch):
     """Mermaid text (no fence) for a change model."""
     out = ["flowchart LR"]
@@ -56,7 +73,7 @@ def render(ch):
     for name in sorted(nodes):
         cid = comp_id(name)
         classes[nodes[name]].append(cid)
-        files = sorted(comps.get(name, []), key=lambda f: f["path"])
+        files = sorted(comps.get(name, []), key=lambda f: (-size(f), f["path"]))
         if not files:
             out.append(f"  {cid}[{label(name)}]")
             continue
@@ -66,9 +83,9 @@ def render(ch):
             out.append(f"    {file_id(f['path'])}[{label(file_label(f))}]")
             classes[f["status"]].append(file_id(f["path"]))
         if len(files) > MAX_FILES:
-            k = len(files) - MAX_FILES
-            out.append(f"    {more_id(name)}[{label(f'… +{k} more files')}]")
-            classes["changed"].append(more_id(name))
+            rest = files[MAX_FILES:]
+            out.append(f"    {more_id(name)}[{label(f'… +{len(rest)} more files' + nbsp_lines(rest))}]")
+            classes[same_status(rest)].append(more_id(name))
         out.append("  end")
     styles = []
     for i, (a, b) in enumerate(sorted(ch["diff"]["edges"])):

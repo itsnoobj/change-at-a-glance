@@ -42,10 +42,26 @@ class Render(unittest.TestCase):
         files.append(f("a/new.py", old="a/old.py", comp="a"))
         out = tm.render(model(files))
         self.assertEqual(out.count("    f_"), 8)
-        self.assertIn(tm.more_id("a") + '["… +4 more files"]', out)
+        self.assertIn(tm.more_id("a") + "[\"… +4 more files\u00a0+4\u00a0\u22120\"]", out)
         files2 = [files[-1]]
         out2 = tm.render(model(files2))
         self.assertIn("a/old.py \u2192 a/new.py\u00a0+1\u00a0\u22120", out2)
+
+    def test_cap_keeps_biggest_files(self):  # review #12
+        files = [f(f"pay/{c}_init.py", a=1, comp="pay", status="added") for c in "abcdefgh"]
+        files += [f("pay/zz_ledger.py", a=900, comp="pay", status="added"),
+                  f("pay/bin.png", a=None, d=None, comp="pay", status="added")]
+        out = tm.render(model(files))
+        self.assertIn("pay/zz_ledger.py", out)
+        shown = re.findall(r'"(pay/[^"\u00a0]+)', out)
+        self.assertEqual(shown, ["pay/zz_ledger.py"] + [f"pay/{c}_init.py" for c in "abcdefg"])
+        self.assertIn(tm.more_id("pay") + '["… +2 more files\u00a0+1\u00a0\u22120"]', out)
+        self.assertRegex(out, rf"class [^ ]*{tm.more_id('pay')}[^ ]* added")
+        files[0]["status"] = "changed"  # mixed hidden statuses -> changed
+        files[1]["status"] = "removed"
+        files[0]["added"] = files[1]["added"] = 0
+        out = tm.render(model(files))
+        self.assertRegex(out, rf"class [^ ]*{tm.more_id('pay')}[^ ]* changed")
 
     def test_empty(self):
         out = tm.markdown(model([]))
