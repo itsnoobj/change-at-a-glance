@@ -3,6 +3,7 @@ import os, subprocess, sys, unittest
 from unittest import mock
 
 from _util import SCRIPTS, chdir, load_cli, new_repo, quiet
+from to_mermaid import comp_id as C
 
 cli = load_cli()
 
@@ -25,7 +26,7 @@ class Diff(Base):
         code, out, err = self.run_cli("diff", "HEAD~3..HEAD")
         self.assertEqual(code, 0, err)
         self.assertIn("```mermaid\nflowchart LR\n", out)
-        self.assertIn('subgraph c_api["api"]', out)
+        self.assertIn(f'subgraph {C("api")}["api"]', out)
         self.assertIn('"api/x.py\u00a0+3\u00a0\u22120"', out)
         self.assertIn('"lib/b.bin\u00a0binary"', out)
         self.assertTrue(out.endswith("```\n"))
@@ -99,8 +100,8 @@ class Edges(unittest.TestCase):
         with chdir(r.path):
             code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
         self.assertEqual(code, 0, err)
-        self.assertIn("c_a --> c_b", out)
-        self.assertIn('c_b["b"]', out)
+        self.assertIn(f"{C('a')} --> {C('b')}", out)
+        self.assertIn(f'{C("b")}["b"]', out)
 
 
     def test_dod_s1_3(self):
@@ -114,12 +115,13 @@ class Edges(unittest.TestCase):
         self.assertEqual(code, 0, err)
         lines = out.splitlines()
         edges = [l.strip() for l in lines if "-->" in l or "-.->" in l]
-        self.assertEqual(edges, ["c_api --> c_core", "c_old -.-> c_core", "c_web --> c_api"])
+        self.assertEqual(edges, [f"{C('api')} --> {C('core')}", f"{C('old')} -.-> {C('core')}",
+                                 f"{C('web')} --> {C('api')}"])
         self.assertIn("  linkStyle 1 stroke:#dc2626,stroke-width:2px", lines)
         self.assertIn("  linkStyle 2 stroke:#059669,stroke-width:2px", lines)
-        self.assertIn("class c_web,", out)
-        self.assertRegex(out, r"class c_old,f_[0-9a-f]+ removed")
-        self.assertIn("class c_core unchanged", out)
+        self.assertIn(f"class {C('web')},", out)
+        self.assertRegex(out, rf"class {C('old')},f_[0-9a-f]+ removed")
+        self.assertIn(f"class {C('core')} unchanged", out)
         self.assertIn("components 1 changed, 1 added, 1 removed · edges +1 \u22121", lines[0])
         self.assertTrue(lines[1].startswith("Legend: green = added"))
 
@@ -132,8 +134,8 @@ class Edges(unittest.TestCase):
         with chdir(r.path):
             code, out, err = quiet(cli.main, ["diff", "HEAD~1..HEAD"])
         self.assertEqual(code, 0, err)
-        self.assertIn('subgraph c_api["api"]', out)
-        self.assertIn("c_api --> c_db", out)
+        self.assertIn(f'subgraph {C("api")}["api"]', out)
+        self.assertIn(f"{C('api')} --> {C('db')}", out)
         self.assertNotIn('"src"', out)
         (r.path / "arch.map").write_text("no colon here\n")
         with chdir(r.path):

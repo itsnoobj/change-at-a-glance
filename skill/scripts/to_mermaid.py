@@ -1,6 +1,5 @@
 """Render the change model as a Mermaid flowchart (deterministic)."""
 import hashlib
-import re
 
 import change
 
@@ -20,17 +19,24 @@ def label(text):
     return f'"{text}"'
 
 
+def _hid(prefix, text):
+    """Node ID: a prefix plus a short sha1. No name text, so IDs never clash."""
+    return prefix + hashlib.sha1(text.encode()).hexdigest()[:10]
+
+
 def comp_id(name):
-    """Stable node ID for a component: c_ + sanitized name (+ hash if not 1:1)."""
-    safe = re.sub(r"[^A-Za-z0-9_]", "_", name)
-    if safe != name:
-        safe += "_" + hashlib.sha1(name.encode()).hexdigest()[:6]
-    return "c_" + safe
+    """Stable node ID for a component."""
+    return _hid("c_", name)
 
 
 def file_id(path):
-    """Stable node ID for a file: f_ + short sha1 of the path."""
-    return "f_" + hashlib.sha1(path.encode()).hexdigest()[:10]
+    """Stable node ID for a file."""
+    return _hid("f_", path)
+
+
+def more_id(name):
+    """Stable node ID for the '+K more files' node of a component."""
+    return _hid("m_", name)
 
 
 def file_label(f):
@@ -60,8 +66,8 @@ def render(ch):
             classes[f["status"]].append(file_id(f["path"]))
         if len(files) > MAX_FILES:
             k = len(files) - MAX_FILES
-            out.append(f"    {cid}_more[{label(f'… +{k} more files')}]")
-            classes["changed"].append(f"{cid}_more")
+            out.append(f"    {more_id(name)}[{label(f'… +{k} more files')}]")
+            classes["changed"].append(more_id(name))
         out.append("  end")
     styles = []
     for i, (a, b) in enumerate(sorted(ch["diff"]["edges"])):

@@ -5,6 +5,7 @@ from unittest import mock
 
 from _util import chdir, load_cli, new_repo, quiet
 import hosts
+from to_mermaid import comp_id as C
 
 cli = load_cli()
 
@@ -117,7 +118,7 @@ class Fake(unittest.TestCase):
         self.assertIn("Tickets: S2.1, T2.1.1", out)
         s = self.get_state()
         self.assertTrue(s["body"].startswith("My PR text.\r\n\r\nMore text.\n\n" + hosts.START))
-        self.assertIn("c_api --> c_core", s["body"])
+        self.assertIn(f"{C('api')} --> {C('core')}", s["body"])
         code, out, _ = self.run_cli("7")
         self.assertIn("#7 unchanged", out)
         s = self.get_state()
