@@ -170,5 +170,13 @@ class Edges(unittest.TestCase):
         self.assertIn("Tickets: T1.1.1", out.splitlines()[0])
 
 
+class CI(unittest.TestCase):
+    def test_smoke_step_can_fail(self):  # review #15: `x | head -1` hides a crash of x
+        ci = (SCRIPTS.parent.parent / ".github" / "workflows" / "ci.yml").read_text()
+        for line in ci.splitlines():
+            if "| head" in line:
+                self.assertIn("set -o pipefail", line)
+
+
 if __name__ == "__main__":
     unittest.main()

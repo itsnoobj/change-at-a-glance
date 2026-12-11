@@ -16,4 +16,4 @@ jobs:
       - run: pip install coverage  # dev only; the scripts use the standard library
       - run: coverage run -m unittest discover -s tests -v  # includes tests/test_install.py
       - run: coverage report  # fail_under is in .coveragerc
-      - run: python skill/scripts/vchange diff HEAD~1..HEAD | head -1
+      - run: set -o pipefail; python skill/scripts/vchange diff HEAD~1..HEAD | head -1
