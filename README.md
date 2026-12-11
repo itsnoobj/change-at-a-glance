@@ -106,7 +106,7 @@ There is no LLM in this path.
 <details>
 <summary><b>Import rules</b></summary>
 
-- Python: `import a.b` and `from a.b import c` resolve from the repo root, from `src/`, and from the folder of the file. Relative imports (`from ..x import y`) resolve from the package of the file. If this finds nothing, the one repo module whose path ends with the import name is used (this finds `sys.path` tricks in tests and scripts). Standard library names are never used for this.
+- Python: `import a.b` and `from a.b import c` resolve from the repo root, from `src/`, and from the folder of the file. Relative imports (`from ..x import y`) resolve from the package of the file. vchange does not guess by module name (a false edge is worse than a missing edge), so `sys.path` tricks give no edge.
 - Files with no extension count as Python if the first line is a `python` shebang.
 - JS/TS: `import … from '…'`, `export … from '…'`, `import '…'`, `import('…')`, `require('…')`. Only relative paths (`./`, `../`). Tried extensions: `.ts .tsx .js .jsx .mjs`, then `/index.*`.
 - Imports that do not resolve to a repo file are ignored.

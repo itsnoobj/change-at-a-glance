@@ -69,11 +69,12 @@ class Python(unittest.TestCase):
                    "tools/helper.py": ""})
         self.assertEqual(g["edges"], {("tools", "src")})
 
-    def test_unique_suffix_fallback(self):
-        g = build({"tests/t.py": "import to_html\nimport json\nfrom pkg import mod\nimport dup\n",
-                   "skill/scripts/to_html.py": "", "lib/json.py": "",
-                   "x/pkg/mod.py": "", "y/dup.py": "", "z/dup.py": ""})
-        self.assertEqual(g["edges"], {("tests", "skill"), ("tests", "x")})
+    def test_no_suffix_guessing(self):  # review #7: false edges are worse than missing edges
+        g = build({"api/client.py": "import requests\n", "billing/run.py": "import config\n",
+                   "tests/fixtures/requests.py": "X=1\n", "api/config.py": "DB=1\n",
+                   "tests/t.py": "import to_html\nfrom pkg import mod\n",
+                   "skill/scripts/to_html.py": "", "x/pkg/mod.py": ""})
+        self.assertEqual(g["edges"], set())
 
     def test_python_script_without_extension(self):
         g = build({"bin/tool": "#!/usr/bin/env python3\nimport lib.x\n", "lib/x.py": "",
