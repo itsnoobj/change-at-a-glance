@@ -13,6 +13,13 @@
                            folders stay
   vchange open [RANGE] [--no-open] [--mo]
                            same as report --open (--no-open: only write the files)
+  vchange history [RANGE] [--by ticket|commit] [--mo]
+                           write .vchange/history.md: one section per change
+                           (first-parent commits; consecutive commits with the
+                           same leading ticket ID are one change, --by commit:
+                           one per commit). Each section compares the change
+                           with the change before it: diagram + file table.
+                           --mo opens history.md in mo
   vchange pr N [--range RANGE] [--dry-run]
                            put the diagram and file table in GitHub PR N's body (needs gh)
   vchange mr N [--range RANGE] [--dry-run]
@@ -30,7 +37,8 @@ under it has max 50 rows. report adds .vchange/ to .git/info/exclude once.
 pr/mr replace only the block between <!-- vchange:start --> and
 <!-- vchange:end --> (appended if missing). --dry-run prints the new body.
 Line 1 of stdout is always the 1-line summary. report and open print the
-arch.md path on line 2 and the files.html path on line 3.
+arch.md path on line 2 and the files.html path on line 3. history prints
+the history.md path on line 2.
 Exit codes: 0 ok, 1 git error, 2 bad usage.
 """
 import os
@@ -43,6 +51,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import change  # noqa: E402
 import gitio  # noqa: E402
 import hosts  # noqa: E402
+import to_history  # noqa: E402
 import to_html  # noqa: E402
 import to_mermaid  # noqa: E402
 
@@ -73,7 +82,26 @@ def open_browser(path):
     start(["open" if sys.platform == "darwin" else "xdg-open", path])
 
 
+def open_mo(path):
+    """Open path in mo (detached, no stdin); a note on stderr if mo is not on PATH."""
+    exe = shutil.which("mo")
+    if exe:
+        start([exe, path])
+    else:
+        print(f"vchange: mo is not on PATH; {os.path.basename(path)} not opened", file=sys.stderr)
+
+
 REPORT_DIR = ".vchange"
+
+
+def write(folder, fname, text):
+    """Write text to folder/fname (folder made, .vchange/ git-excluded); return the path."""
+    os.makedirs(folder, exist_ok=True)
+    gitio.exclude(REPORT_DIR + "/")
+    path = os.path.join(folder, fname)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return path
 
 
 def write_report(spec):
@@ -125,11 +153,7 @@ def report(spec, show, mo=False, tidy=False):
     if show:
         open_browser(files)
     if mo:
-        exe = shutil.which("mo")
-        if exe:
-            start([exe, arch])
-        else:
-            print("vchange: mo is not on PATH; arch.md not opened", file=sys.stderr)
+        open_mo(arch)
     print(first)
     print(arch)
     print(files)
@@ -151,6 +175,20 @@ def cmd_open(args):
     if len(args) > 1:
         return fail("open takes at most one RANGE", 2)
     return report(args[0] if args else gitio.default_range(), not no_open, mo)
+
+
+def cmd_history(args):
+    by = take(args, "--by") or "ticket"
+    mo = take(args, "--mo", value=False)
+    if len(args) > 1:
+        return fail("history takes at most one RANGE", 2)
+    first, page = to_history.render(args[0] if args else gitio.default_range(), by)
+    path = write(os.path.join(gitio.toplevel(), REPORT_DIR), "history.md", page)
+    if mo:
+        open_mo(path)
+    print(first)
+    print(path)
+    return 0
 
 
 def take(args, flag, value=True):
@@ -221,7 +259,7 @@ def cmd_mr(args):
     return update_body(hosts.GitLab(), args)
 
 
-COMMANDS = {"diff": cmd_diff, "report": cmd_report, "open": cmd_open, "pr": cmd_pr, "mr": cmd_mr}
+COMMANDS = {"diff": cmd_diff, "history": cmd_history, "report": cmd_report, "open": cmd_open, "pr": cmd_pr, "mr": cmd_mr}
 
 
 def main(argv=None):

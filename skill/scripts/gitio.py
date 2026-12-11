@@ -136,7 +136,7 @@ def patch(base, head, cwd=None):
 def ls_tree(rev, cwd=None, kind="blob"):
     """{path: sha} of all entries of kind at rev: 'blob' (files) or 'commit' (submodules)."""
     out = {}
-    for rec in git(["ls-tree", "-r", "-z", rev], cwd).split("\0"):
+    for rec in git(["ls-tree", "-r", "-z", "--full-tree", rev], cwd).split("\0"):
         meta, _, path = rec.partition("\t")
         parts = meta.split()
         if len(parts) == 3 and parts[1] == kind:

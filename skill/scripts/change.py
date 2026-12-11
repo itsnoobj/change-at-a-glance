@@ -57,27 +57,62 @@ def load_archmap(cwd=None):
         return graph.parse_archmap(f.read())
 
 
-def collect(spec, cwd=None, branch=None, label=None):
+class Cache:
+    """Trees and graphs by commit, raw imports by blob sha, one `git cat-file` process.
+
+    One Cache can serve many collect() calls (vchange history): each commit's
+    graph is parsed once, each blob once. Use it as a context manager.
+    """
+
+    def __init__(self, cwd=None):
+        self.cwd, self.trees, self.graphs, self.imports, self.blobs = cwd, {}, {}, {}, None
+
+    def tree(self, rev, kind="blob"):
+        if (rev, kind) not in self.trees:
+            self.trees[rev, kind] = gitio.ls_tree(rev, self.cwd, kind)
+        return self.trees[rev, kind]
+
+    def read(self, path, sha):
+        if sha not in self.imports:
+            self.imports[sha] = graph.raw_imports(path, self.blobs.read(sha) or b"")
+        return self.imports[sha]
+
+    def graph(self, rev, comp):
+        if rev not in self.graphs:
+            if self.blobs is None:
+                self.blobs = gitio.BlobReader(self.cwd)
+            self.graphs[rev] = graph.build(self.tree(rev), self.read, comp)
+        return self.graphs[rev]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if self.blobs is not None:
+            self.blobs.close()
+            self.blobs = None
+
+
+def collect(spec, cwd=None, branch=None, label=None, cache=None):
     """Build the change model for a range spec like 'main...HEAD'.
 
     branch: the head branch name, if known (else it is read from git).
     label: the range text to show (default: spec).
+    cache: a Cache to share between calls (default: a new one for this call).
     """
+    if cache is None:
+        with Cache(cwd) as c:
+            return collect(spec, cwd, branch, label, c)
     base, head, three = gitio.parse_range(spec)
     base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
     comp = graph.mapper(load_archmap(cwd))
     trees = subs = {"base": {}, "head": {}}
     if files:  # an empty change needs no parse of the whole repo
-        trees = {"base": gitio.ls_tree(base_rev, cwd), "head": gitio.ls_tree(head, cwd)}
-        subs = {"base": gitio.ls_tree(base_rev, cwd, "commit"), "head": gitio.ls_tree(head, cwd, "commit")}
-        cache = {}
-        with gitio.BlobReader(cwd) as blobs:
-            def read(path, sha):
-                if sha not in cache:
-                    cache[sha] = graph.raw_imports(path, blobs.read(sha) or b"")
-                return cache[sha]
-            graphs = {k: graph.build(t, read, comp) for k, t in trees.items()}
+        revs = {"base": base_rev, "head": head}
+        trees = {k: cache.tree(r) for k, r in revs.items()}
+        subs = {k: cache.tree(r, "commit") for k, r in revs.items()}
+        graphs = {k: cache.graph(r, comp) for k, r in revs.items()}
     else:
         graphs = {k: {"nodes": set(), "edges": set()} for k in ("base", "head")}
     comps, changed = {}, set()

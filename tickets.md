@@ -79,7 +79,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   > dod: `vchange history f2da993...HEAD` on this repo writes history.md; `mo` shows one section per story with a colored arch diagram and a file table
   - [x] 📘 🟢 **S6.1 Group commits into changes** — by first ticket ID in the subject (consecutive commits merge); no ID → own section; `--by commit` → one per commit
     > dod: this repo gives sections S1.1 … S5.4 in order, plus "Plan" commits as their own sections
-  - [ ] 📘 🟡 **S6.2 history.md renderer** — per section: heading, compared-to line, summary, Mermaid arch diff, file table
+  - [x] 📘 🟢 **S6.2 history.md renderer** — per section: heading, compared-to line, summary, Mermaid arch diff, file table
     > dod: each section's diagram compares its last commit with the previous section's last commit; renders with mmdc
   - [ ] 📘 ⚪ **S6.3 Remove the line-level diff page** — `files.html` and `udiff.py` go; `report` writes `arch.md` with the file table
     > dod: no `files.html` written; tests ≥ 90% coverage; README and SKILL.md updated
