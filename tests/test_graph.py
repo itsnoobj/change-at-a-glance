@@ -185,6 +185,11 @@ class Counts(unittest.TestCase):
                                       ("a/m.py", "b/y.py"): ("k",), ("a/m.py", "a/n.py"): ("h",),
                                       ("a/m.py", "b/w.py"): ("b.w",)})
 
+    def test_js_namespace_names_are_used_members(self):  # review #38
+        g = build({"w/app.ts": "import * as L from './lib'\nimport * as N from './n'\nL.get(L.Cfg)\n",
+                   "w/lib.ts": "", "w/n.ts": ""})
+        self.assertEqual(g["files"], {("w/app.ts", "w/lib.ts"): ("Cfg", "get"), ("w/app.ts", "w/n.ts"): ("*",)})
+
 class TestFiles(unittest.TestCase):
     def test_is_test(self):
         for p in ("tests/x.py", "a/test/y.js", "src/__tests__/z.ts", "a/test_m.py", "m_test.py",

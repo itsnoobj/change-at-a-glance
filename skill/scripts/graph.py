@@ -145,13 +145,20 @@ def js_names(clause):
 def js_import_names(text):
     """[(specifier, names)] from JS/TS source (relative ones only), comments ignored.
 
-    A side-effect import, import() and require() import '*'.
+    A side-effect import, import() and require() import '*'. For
+    `import * as ns`, the members the file uses (`ns.get`) are the names.
     """
-    out = []
-    for m in JS_RE.finditer(strip_js_comments(text)):
+    out, text = [], strip_js_comments(text)
+    for m in JS_RE.finditer(text):
         clause, spec = m.group(1), m.group(2) or m.group(3) or m.group(4)
         if spec.startswith("."):
-            out.append((spec, js_names(clause) if m.group(2) else ("*",)))
+            names = js_names(clause) if m.group(2) else ("*",)
+            ns = re.search(r"\*\s*as\s+([\w$]+)", clause or "")
+            used = sorted(set(re.findall(r"(?<![\w$.])" + re.escape(ns.group(1))
+                                         + r"\s*\.\s*([\w$]+)", text))) if ns else []
+            if used:
+                names = tuple(n for n in names if n != "*") + tuple(used)
+            out.append((spec, names))
     return out
 
 
