@@ -1,6 +1,5 @@
 """Tests for to_mermaid.py."""
-import re
-import unittest
+import glob, os, re, shutil, subprocess, tempfile, unittest
 
 import to_mermaid as tm
 
@@ -22,6 +21,7 @@ def model(files, nodes=None, edges=None):
 class Render(unittest.TestCase):
     def test_label_escapes(self):
         self.assertEqual(tm.label('a"b#c<d>[x]{y}(z)'), '"a#quot;b#35;c#lt;d#gt;[x]{y}(z)"')
+        self.assertEqual(tm.label("`x`.py & a\nb"), '"#96;x#96;.py #38; a#10;b"')  # review #4
 
     def test_ids(self):
         for name in ("api", "(root)", "a-b", "a_b", "pay", "pay_more"):
@@ -66,6 +66,30 @@ class Render(unittest.TestCase):
         self.assertIn(f'  {c}["c"]', out)
         self.assertIn(f"class {a},{tm.file_id('a/x.py')} added", out)
         self.assertIn(f"class {c} unchanged", out)
+
+
+NASTY = ["`x`.py", 'q"t.py', "#35;.py", "a&b;c.py", "<b>.py", "x|y.py", "%%c.py", "a:::b.py",
+         "a-->b.py", "a]b).py", "{c}.py", "end", "a\\b.py", "é ✓.py", "*x*.py", "nl\nx.py",
+         "'q'.py", "&amp;.py"]
+
+
+def chrome():
+    hits = glob.glob(os.path.expanduser("~/.cache/puppeteer/chrome-headless-shell/*/*/chrome-headless-shell"))
+    return os.environ.get("PUPPETEER_EXECUTABLE_PATH") or (sorted(hits)[0] if hits else None)
+
+
+@unittest.skipUnless(shutil.which("mmdc") and chrome(), "needs mmdc and headless Chrome")
+class MermaidRenders(unittest.TestCase):
+    def test_nasty_labels_render(self):  # review #4: one bad file name must not break the diagram
+        files = [f(f"{n}/{n}", comp=n) for n in NASTY]
+        with tempfile.TemporaryDirectory() as d:
+            src, svg = os.path.join(d, "x.mmd"), os.path.join(d, "x.svg")
+            with open(src, "w", encoding="utf-8") as fh:
+                fh.write(tm.render(model(files)))
+            p = subprocess.run(["mmdc", "-q", "-i", src, "-o", svg], capture_output=True, text=True,
+                               env={**os.environ, "PUPPETEER_EXECUTABLE_PATH": chrome()})
+            self.assertEqual(p.returncode, 0, p.stderr[-500:])
+            self.assertNotIn("Syntax error", open(svg, encoding="utf-8").read())
 
 
 if __name__ == "__main__":

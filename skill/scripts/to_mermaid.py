@@ -14,7 +14,8 @@ EDGE = {"added": "stroke:#059669,stroke-width:2px",
 
 def label(text):
     """A quoted Mermaid label that is safe for any text."""
-    for a, b in (("#", "#35;"), ('"', "#quot;"), ("<", "#lt;"), (">", "#gt;")):
+    for a, b in (("#", "#35;"), ('"', "#quot;"), ("<", "#lt;"), (">", "#gt;"),
+                 ("`", "#96;"), ("&", "#38;"), ("\n", "#10;"), ("\r", "#13;")):
         text = text.replace(a, b)
     return f'"{text}"'
 
