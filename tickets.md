@@ -94,5 +94,5 @@ Level:  🏔️ epic · 📘 story · ▫️ task
     > dod: S2.1 shows `vchange → hosts.py` green with its imported names; unchanged neighbours grey; renders with mmdc
   - [x] 📘 🟢 **S7.3 Use both diagrams in history, report, diff and pr** — section order: component diagram, file flow, file table
     > dod: history.md for this repo renders all blocks with mmdc; PR body stays under the size budget
-  - [ ] 📘 ⚪ **S7.4 Devil's advocate pass on E7** — independent review; fix what is real — blocked by: S7.3
+  - [ ] 📘 🟡 **S7.4 Devil's advocate pass on E7** — independent review; fix what is real — blocked by: S7.3
     > dod: findings appended to docs/review.md, each fixed or answered
