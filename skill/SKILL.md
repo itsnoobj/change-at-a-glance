@@ -39,6 +39,17 @@ A script draws the diagrams from git. Line 1 of stdout is always a 1-line summar
 - Do not draw or edit a diagram yourself. If the diagram is wrong, change `arch.map` or the code, then run the CLI again.
 - Tell the user they can skip the LLM fully: type `! vchange diff` in Claude Code, or run it in any terminal.
 
+## Architecture model
+
+`arch.map` can hold a C4-style model (`system`, `person`, `external`, `component`, `edge` lines). With it, the component diagram shows boxes with a type and a responsibility, and verbs on the arrows.
+
+1. If `arch.map` has no `component` line, or line 1 shows `model:` drift, run `vchange model --context`.
+2. Write or update the model lines in `arch.map` from that output. Change only the lines that need it.
+3. Run `vchange model --check`. Exit 0 = no drift.
+
+- Do not read source files for this. Read them only if `--context` is not enough.
+- Token cost: this is the only LLM step. It occurs one time per repo, plus small updates.
+
 ## No LLM in the render path
 
 `git diff` → imports (Python `ast`, JS/TS relative imports) → component graph and file graph at base and head → Mermaid text. The same input gives byte-identical output.
@@ -46,10 +57,10 @@ A script draws the diagrams from git. Line 1 of stdout is always a 1-line summar
 ## Reference
 
 - Range: `base...head` (`base..head` is the same: both start from the merge base). Default: `origin/HEAD...HEAD`, else `origin/main`, `main`, `origin/master`, `master` as base.
-- `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing.
+- `vchange pr` / `vchange mr` replace only the block between `<!-- vchange:start -->` and `<!-- vchange:end -->`. The rest of the body stays. A second run changes nothing. The block (and `vchange diff`) is: line 1, `### Architecture`, the file flow in `<details>`. No file table.
 - `vchange report` writes `.vchange/<base7>...<head7>/arch.md` (summary, legend, `### Components`, `### File flow`, `### Files`) in the repo root. `.vchange/` goes in `.git/info/exclude`. Old report folders stay until `vchange report --clean`.
 - `vchange history` writes `.vchange/history.md`: one section per change (consecutive first-parent commits with the same leading ticket ID; a commit with no ID is its own change). Each section compares the change with the change before it.
-- Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · Tickets: S1.2, T1.2.3`.
+- Summary line: `vchange RANGE: N files +A −D · components … · edges +x −y · model: N unmapped files · M edges without a label · Tickets: S1.2, T1.2.3` (the `model:` part only if there is drift).
 - Exit 1 = git, gh, or glab error. Exit 2 = bad usage. The error is one line on stderr.
 
 A component is the first folder of a path (root files: `(root)`). To group in another way, write `arch.map` in the repo root:
@@ -58,6 +69,16 @@ A component is the first folder of a path (root files: `(root)`). To group in an
 # component: glob, glob   (first match wins; ** crosses folders)
 api: src/api/**
 core: src/core/**, lib/*.py
+# C4 model lines ('|' between fields); globs of both kinds share one first-match list
+system shop | Shop
+person dev | Developer | Person
+external db | Database | External | db
+component web | Web API | Component: Python | src/web/** | Serves HTTP
+component docs | Docs | Docs | docs/**, README.md |
+edge dev -> web | calls
+edge web -> db | stores orders
 ```
 
-Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged neighbor. Component edge label = count of file imports (`2→3` if it changed). File flow edge label = imported names. Test files are left out of the file flow and counted in `Tests changed: …`.
+Type `Tests` or `Docs`: not a box, one line under the diagram.
+
+Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged neighbor. Component edge label = count of file imports (`2→3` if it changed). File flow edge label = imported names; on an amber edge, the change: `+new −gone`. Test files are left out of the file flow and counted in `Tests changed: …`. Max 3 grey neighbors per changed file; the rest are one node per component (`app · 12 files`, edge `+12`). A diagram with more than 8 nodes in one rank goes left to right.

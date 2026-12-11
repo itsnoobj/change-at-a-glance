@@ -61,6 +61,8 @@ install() {
   if [ -d "$HOME/.claude" ]; then link "$SKILL" "$HOME/.claude/skills/vchange"; else say "skip    Claude Code (no ~/.claude)"; fi
   if [ -d "$HOME/.codex" ];  then link "$SKILL" "$HOME/.codex/skills/vchange";  else say "skip    Codex (no ~/.codex)"; fi
   if [ -d "$HOME/.kiro" ]; then
+    # ~/.kiro/skills/<name> makes the skill callable as /change-at-a-glance.
+    link "$SKILL" "$HOME/.kiro/skills/change-at-a-glance"
     local f="$HOME/.kiro/steering/vchange.md"
     if [ -e "$f" ] && ! grep -qF "$MARK" "$f"; then
       warn "$f exists and was not written by this script; skipped"
@@ -78,6 +80,7 @@ uninstall() {
   unlink_ours "$BIN/vchange"
   unlink_ours "$HOME/.claude/skills/vchange"
   unlink_ours "$HOME/.codex/skills/vchange"
+  unlink_ours "$HOME/.kiro/skills/change-at-a-glance"
   local f="$HOME/.kiro/steering/vchange.md"
   if [ -f "$f" ] && [ ! -L "$f" ] && grep -qF "$MARK" "$f"; then rm "$f"; say "removed $f"; fi
 }

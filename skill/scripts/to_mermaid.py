@@ -4,8 +4,10 @@ import re
 
 import change
 import graph
+import to_c4
 
-BUDGET = 50_000  # chars of Mermaid: Mermaid's default maxTextSize; GitHub bodies max 65,536
+INIT = '%%{init: {"flowchart": {"useMaxWidth": false}}}%%'  # a wide diagram scrolls, it does not shrink
+BUDGET = 50_000 - len(INIT) - 1  # chars of Mermaid: Mermaid's default maxTextSize (with INIT); GitHub bodies max 65,536
 MAX_EDGES = 499  # Mermaid's default maxEdges is 500 and it refuses 500
 MAX_ROWS = 50  # file rows in the Markdown table under the diagram
 MAX_FILES = 40  # file nodes in the file flow diagram
@@ -13,11 +15,15 @@ MAX_FLOW_EDGES = 60  # file edges in the file flow diagram: more cannot be read
 MAX_NAMES = 3  # imported names on one file edge, then +k
 NAME_MAX = 30  # chars of one imported name on a file edge
 MAX_LISTED = 10  # files in the "Not in diagram" line, then +k more
-EDGE_RE = re.compile(r"^  [cf]_\w+ -(?:-|\.-)>(?:\|[^|\n]*\|)? [cf]_\w+$", re.M)
-STYLE = {"added": "fill:#d1fae5,stroke:#059669",
-         "removed": "fill:#fee2e2,stroke:#dc2626",
-         "changed": "fill:#fef3c7,stroke:#d97706",
-         "unchanged": "fill:#f3f4f6,stroke:#9ca3af,color:#6b7280"}
+MAX_GREY = 3  # grey neighbours per changed file in the file flow; the rest: one node per component
+MAX_RANK = 8  # nodes in one rank of a top-down diagram; more: left to right
+NODE_RE = re.compile(r"^\s+([a-z]_\w+)[\[(]", re.M)
+LINK_RE = re.compile(r"^\s+([a-z]_\w+) (?:--|-\.-|==)>(?:\|[^|\n]*\|)? ([a-z]_\w+)$", re.M)
+EDGE_RE = re.compile(r"^  [cfpx]_\w+ (?:--|-\.-|==)>(?:\|[^|\n]*\|)? [cfpx]_\w+$", re.M)
+STYLE = {"added": "fill:#d1fae5,stroke:#059669,color:#111827",
+         "removed": "fill:#fee2e2,stroke:#dc2626,color:#111827",
+         "changed": "fill:#fef3c7,stroke:#d97706,color:#111827",
+         "unchanged": "fill:#f3f4f6,stroke:#9ca3af,color:#4b5563"}
 EDGE = {"added": "stroke:#059669,stroke-width:2px",
         "removed": "stroke:#dc2626,stroke-width:2px",
         "changed": "stroke:#d97706,stroke-width:2px"}
@@ -126,12 +132,13 @@ def fit(ch, budget=BUDGET):
     the most changed lines. Sets ch["reduced"] to a note for the summary
     line ("" if nothing was reduced), and ch["view"] to the view() arguments.
     """
+    draw = to_c4.render if to_c4.has_model(ch) else render
     args = (False, None)
-    text, notes = render(ch), []
+    text, notes = draw(ch), []
     if not fits(text, budget):
         notes.append("unchanged neighbors hidden")
         args = (True, None)
-        text = render(ch, *args)
+        text = draw(ch, *args)
     if not fits(text, budget):  # last resort: the components with the most changed lines
         nodes = ch["diff"]["nodes"]
         names = sorted((c for c, s in nodes.items() if s != "unchanged"),
@@ -140,7 +147,7 @@ def fit(ch, budget=BUDGET):
         while k > 0 and not fits(text, budget):
             k = k * 3 // 4
             args = (True, set(names[:k]))
-            text = render(ch, *args)
+            text = draw(ch, *args)
         notes.append(f"only the {k} biggest of {len(names)} components")
     ch["reduced"] = f"reduced to fit {budget:,} chars, {MAX_EDGES} edges: " + ", ".join(notes) if notes else ""
     ch["view"] = args
@@ -164,9 +171,12 @@ def not_shown(items, cap=None, why="no imports"):
 
 def components_md(ch, text):
     """The component diagram as Markdown: the fence (none if it has no edge), then
-    the line of the components that are not in it. text: from fit()."""
+    the line of the components that are not in it. text: from fit().
+    With a model in arch.map: the C4-style diagram (to_c4.markdown)."""
+    if to_c4.has_model(ch):
+        return to_c4.markdown(ch, text)
     _, edges, isolated = view(ch, *ch.get("view", (False, None)))
-    out = [COMP_KEY, "```mermaid\n" + text + "```"] if edges else ["No import edges between these components."]
+    out = [COMP_KEY, fence(text)] if edges else ["No import edges between these components."]
     note = not_shown(((c, ch["components"].get(c, [])) for c in isolated),
                      why="no imports to or from other components")
     return "\n\n".join(out + ([note] if note else [])) + "\n"
@@ -183,9 +193,12 @@ def names_text(names):
 def flow_view(ch, cap=MAX_FILES, edge_cap=MAX_FLOW_EDGES):
     """(nodes, edges, notes) of the file flow diagram.
 
-    nodes: {path: changed file dict, or None for an unchanged neighbor};
+    nodes: {path: changed file dict, or None for an unchanged neighbor, or
+    group_key(): the count of grey neighbours in that group};
     edges: [((a, b), (status, names))]; notes: Markdown lines for under it.
-    Test files are left out. Over cap nodes: only the changed files with
+    Test files are left out. Max MAX_GREY grey neighbours per changed file:
+    the others are one group node per component and direction, edge label +K.
+    Over cap nodes: only the changed files with
     the most changed lines (and their neighbors) are kept; the same over
     edge_cap edges.
     """
@@ -196,23 +209,38 @@ def flow_view(ch, cap=MAX_FILES, edge_cap=MAX_FLOW_EDGES):
     cands = sorted((f for p, f in files.items() if p in linked and not graph.is_test(p)),
                    key=lambda f: (-size(f), f["path"]))
     links = lambda ps: sum(1 for a, b in flow if a in ps and b in ps)
-    nodes, cut = {}, []
+    comp = ch.get("flow", {}).get("comp", {})
+    nodes, cut, grouped = {}, [], []
     for k, f in enumerate(cands):
         p = f["path"]
         mine = sorted((e for e in flow if p in e), key=lambda e: (flow[e][0] == "unchanged", e))
         more = [q for e in mine for q in e if q not in files]
         more = [q for i, q in enumerate(more) if q not in nodes and q not in more[:i]]
-        if k and (len(nodes) + len(more) + 1 > cap or links(set(nodes) | set(more) | {p}) > edge_cap):
+        need = more[:MAX_GREY]  # the rest are group nodes: at most one per component
+        if k and (len(nodes) + len(need) + 1 > cap or links(set(nodes) | set(need) | {p}) > edge_cap):
             break
         nodes[p] = f
         n = 0  # only the first file can be cut: a hub with many neighbors
-        while n < len(more) and len(nodes) < cap and links(set(nodes) | {more[n]}) <= edge_cap:
+        while (n < min(len(more), MAX_GREY) and len(nodes) < cap
+               and links(set(nodes) | {more[n]}) <= edge_cap):
             nodes[more[n]] = None
             n += 1
-        if n < len(more):
-            cut.append(f"Not shown: {len(more) - n} more files that import or are imported by {md_cell(p)}.")
-    edges = [(e, v) for e, v in sorted(flow.items()) if e[0] in nodes and e[1] in nodes]
-    kept = sum(1 for f in nodes.values() if f)
+        rest, lost = {}, 0  # the other neighbours: one node per (component, direction)
+        for q in more[n:]:
+            d = "in" if (q, p) in flow else "out"
+            rest.setdefault(group_key(comp.get(q, graph.component(q)), d, p), []).append(q)
+        for g, qs in sorted(rest.items()):
+            if len(nodes) >= cap or len(grouped) >= edge_cap:
+                lost += len(qs)
+                continue
+            nodes[g] = len(qs)
+            ss = {flow[(q, p) if "\0in\0" in g else (p, q)][0] for q in qs}
+            grouped.append(((g, p) if "\0in\0" in g else (p, g),
+                            (ss.pop() if len(ss) == 1 else "changed", (f"+{len(qs)}",))))
+        if lost:
+            cut.append(f"Not shown: {lost} more files that import or are imported by {md_cell(p)}.")
+    edges = [(e, v) for e, v in sorted(flow.items()) if e[0] in nodes and e[1] in nodes] + grouped
+    kept = sum(1 for f in nodes.values() if isinstance(f, dict))
     rest = sorted((f for p, f in files.items() if p not in linked and not graph.is_test(p)),
                   key=lambda f: f["path"])
     notes = [not_shown([(f["path"], [f]) for f in rest], MAX_LISTED)] + cut
@@ -223,6 +251,49 @@ def flow_view(ch, cap=MAX_FILES, edge_cap=MAX_FLOW_EDGES):
         notes.append(f"Tests changed: {len(tests)} file{'' if len(tests) == 1 else 's'}"
                      f" {change.sum_lines(tests)}")
     return nodes, edges, [n for n in notes if n]
+
+
+def group_key(comp, direction, path):
+    """The key of a group node: the grey neighbours in comp that import path
+    (direction 'in') or that path imports ('out')."""
+    return f"\0{comp}\0{direction}\0{path}"
+
+
+def is_group(key):
+    return key.startswith("\0")
+
+
+def max_rank(text):
+    """A rough width of a top-down Mermaid flowchart: the most nodes in one rank.
+    Rank = the longest path from a node with no incoming edge (cycles are cut)."""
+    nodes = list(dict.fromkeys(NODE_RE.findall(text)))
+    links = LINK_RE.findall(text)
+    nodes += [x for e in links for x in e if x not in nodes]
+    rank = dict.fromkeys(nodes, 0)
+    for _ in range(len(nodes)):
+        moved = False
+        for a, b in links:
+            if rank[b] < rank[a] + 1 <= len(nodes) - 1:
+                rank[b], moved = rank[a] + 1, True
+        if not moved:
+            break
+    per = {}
+    for r in rank.values():
+        per[r] = per.get(r, 0) + 1
+    return max(per.values(), default=0)
+
+
+def shape(text):
+    """flowchart LR instead of TD if one rank has more than MAX_RANK nodes: a long
+    column scrolls at real size; a very wide row is scaled down to a thin strip."""
+    if text.startswith("flowchart TD\n") and max_rank(text) > MAX_RANK:
+        return "flowchart LR\n" + text[len("flowchart TD\n"):]
+    return text
+
+
+def fence(text):
+    """A ```mermaid block: INIT (no shrink to the page width), then shape(text)."""
+    return "```mermaid\n" + INIT + "\n" + shape(text) + "```"
 
 
 def short_names(paths):
@@ -257,15 +328,26 @@ def render_flow(ch, nodes, edges):
     import edges labelled with the imported names."""
     comp = ch.get("flow", {}).get("comp", {})
     out = ["flowchart TD"] + [f"  classDef {k} {v}" for k, v in STYLE.items()]
-    groups, classes = {}, {k: [] for k in STYLE}
+    groups, classes, loose = {}, {k: [] for k in STYLE}, []
     for p, f in nodes.items():
-        groups.setdefault(f["component"] if f else comp.get(p, graph.component(p)), []).append(p)
+        if not is_group(p):
+            groups.setdefault(f["component"] if f else comp.get(p, graph.component(p)), []).append(p)
+    for p in nodes:  # a group node goes in the subgraph of its component, if there is one
+        if is_group(p):
+            (groups[p.split("\0")[1]] if p.split("\0")[1] in groups else loose).append(p)
     docs = ch.get("flow", {}).get("doc", {})
     short = {p: s for g in groups.values() for p, s in short_names(g).items()}  # unique in its subgraph
+    for p in sorted(loose):
+        out.append(f"  {fnode(p)}[{label(p.split(chr(0))[1] + f' · {nodes[p]} files')}]")
+        classes["unchanged"].append(fnode(p))
     for name in sorted(groups):
         out.append(f"  subgraph {node_id('s_', name)}[{group_label(name)}]")
         for p in sorted(groups[name]):
             f = nodes[p]
+            if is_group(p):
+                out.append(f"    {fnode(p)}[{label(name + f' · {f} files')}]")
+                classes["unchanged"].append(fnode(p))
+                continue
             text = label(short[p] + (f" {change.fmt_lines(f)}" if f else "") + (moved(f) if f else ""))
             if docs.get(p):  # the purpose line, small, under the name
                 text = text[:-1] + "<br/><small>" + label(docs[p])[1:-1] + '</small>"'
@@ -275,12 +357,17 @@ def render_flow(ch, nodes, edges):
     styles = {k: [] for k in FLOW_EDGE}
     for i, ((a, b), (s, names)) in enumerate(edges):
         arrow = "-.->" if s == "removed" else "-->"
-        out.append(f"  {node_id('f_', a)} {arrow}|{label(names_text(names))}| {node_id('f_', b)}")
+        out.append(f"  {fnode(a)} {arrow}|{label(names_text(names))}| {fnode(b)}")
         styles[s].append(str(i))
     out += [f"  linkStyle {','.join(ix)} {FLOW_EDGE[k]}" for k, ix in styles.items() if ix]
     out += [f"  class {','.join(ids)} {k}" for k, ids in classes.items() if ids]
     out += [f"  style {node_id('s_', name)} {GROUP}" for name in sorted(groups)]
     return "\n".join(out) + "\n"
+
+
+def fnode(key):
+    """The node ID of a file (f_) or of a group of files (g_)."""
+    return node_id("g_" if is_group(key) else "f_", key)
 
 
 def group_label(name):
@@ -293,7 +380,7 @@ def flow_md(ch, cap=MAX_FILES):
     """The file flow diagram as Markdown: the fence (none if no file import
     edge), then the lines of what is not in it."""
     nodes, edges, notes = flow_view(ch, cap)
-    out = ([FLOW_KEY, "```mermaid\n" + render_flow(ch, nodes, edges) + "```"] if edges
+    out = ([FLOW_KEY, fence(render_flow(ch, nodes, edges))] if edges
            else ["No import edges between these files."])
     return "\n\n".join(out + notes) + "\n"
 
@@ -335,24 +422,40 @@ def table(ch, cap=MAX_ROWS):
     return "\n".join(out) + "\n"
 
 
-def sections(ch, budget=BUDGET, files=True):
-    """### Components, ### File flow and (files) ### Files, as Markdown.
-
-    The two diagrams together get at most budget chars: if they are larger,
-    the file flow diagram is dropped. Call it before change.summary(): it
-    sets the ch["reduced"] note of the summary line.
-    """
+def diagrams(ch, budget=BUDGET):
+    """(component Markdown, file flow Markdown or None). The two diagrams together
+    get at most budget chars: if they are larger, the file flow is dropped (None),
+    and the ch["reduced"] note says so. Call it before change.summary()."""
     comp = components_md(ch, fit(ch, budget))
     flow = flow_md(ch)
     if len(comp) + len(flow) > budget:
-        flow = (f"Not shown: the two diagrams are larger than {budget:,} chars."
-                " The component diagram stays.\n")
+        flow = None
         ch["reduced"] = (ch["reduced"] + ", " if ch["reduced"] else
                          f"reduced to fit {budget:,} chars: ") + "file flow diagram dropped"
-    out = ["### Components", "", comp, "### File flow", "", flow]
+    return comp, flow
+
+
+def dropped(budget):
+    return f"Not shown: the two diagrams are larger than {budget:,} chars. The component diagram stays.\n"
+
+
+def sections(ch, budget=BUDGET, files=True):
+    """### Components, ### File flow and (files) ### Files, as Markdown (see diagrams())."""
+    comp, flow = diagrams(ch, budget)
+    out = ["### Components", "", comp, "### File flow", "", flow or dropped(budget)]
     rows = table(ch) if files else ""
     if rows:
         out += ["### Files", "", rows]
+    return "\n".join(out)
+
+
+def pr_body(ch, budget=BUDGET):
+    """The PR/MR block and `vchange diff`: the summary line, ### Architecture with
+    the component (C4) diagram, then the file flow in a closed <details>. No file table."""
+    comp, flow = diagrams(ch, budget)
+    out = [change.summary(ch)[0], "", "### Architecture", "", comp]
+    out += (["<details><summary>File flow</summary>", "", flow, "</details>", ""] if flow
+            else [dropped(budget)])
     return "\n".join(out)
 
 

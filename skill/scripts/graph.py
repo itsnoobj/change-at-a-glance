@@ -48,21 +48,133 @@ def glob_re(pat):
     return re.compile(out)
 
 
-def parse_archmap(text):
-    """'component: glob, glob' lines (# comments) -> [(component, regex)].
+MODEL_RE = re.compile(r"(system|person|external|component|edge)\s+(?![:\s])")
+FIELDS = {"system": (2, 2), "person": (2, 3), "external": (2, 4), "component": (5, 5), "edge": (1, 2)}
+ID_RE = re.compile(r"[^\s|:#]+")
+COMMENT_RE = re.compile(r"^\s*#.*|\s#(?:\s|$).*")  # a line that starts with '#', or ' # text': 'PR #1' stays
 
-    Raise ValueError for a line that has no 'name:' part.
+
+def model_line(line):
+    """The kind of a C4 model line ('component', 'edge', ...), or None for an old line."""
+    m = MODEL_RE.match(line)
+    return m.group(1) if m and ("|" in line or "->" in line) else None
+
+
+def parse_model(text):
+    """arch.map -> the model: {"rules": [(component, regex)], "system", "people",
+    "externals", "components", "edges", "lines"}.
+
+    Old lines: 'component: glob, glob'. Model lines ('|' between fields):
+      system ID | name
+      person ID | name [| type]
+      external ID | name [| type [| shape]]     (shape: db = a cylinder)
+      component ID | name | type | glob, glob | responsibility
+      edge A -> B [| label]
+    Globs of both kinds go in "rules" in line order (first match wins).
+    A comment: a line that starts with '#', or ' # ' to the end of a line ('PR #1' is text).
+    Raise ValueError (with the line number) for a bad line.
     """
-    rules = []
-    for n, line in enumerate(text.splitlines(), 1):
-        line = line.split("#", 1)[0].strip()
+    m = {"rules": [], "system": None, "people": {}, "externals": {}, "components": {},
+         "edges": {}, "lines": []}
+    names, ends = set(), []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = COMMENT_RE.sub("", raw).strip()
         if not line:
             continue
-        name, sep, globs = line.partition(":")
-        if not sep or not name.strip():
-            raise ValueError(f"arch.map line {n}: expected 'component: glob, glob'")
-        rules += [(name.strip(), glob_re(g)) for g in globs.split(",") if g.strip()]
-    return rules
+        m["lines"].append(line)
+        kind = model_line(line)
+        word = MODEL_RE.match(line)
+        if kind is None and word and ":" not in line:  # 'person bob': a model line with no '|'
+            kind = word.group(1)
+        if kind is None:
+            name, sep, globs = line.partition(":")
+            if not sep or not name.strip():
+                raise ValueError(f"arch.map line {n}: expected 'component: glob, glob'")
+            names.add(name.strip())
+            m["rules"] += [(name.strip(), glob_re(g)) for g in globs.split(",") if g.strip()]
+            continue
+        fields = [f.strip() for f in line[len(kind):].split("|")]
+        lo, hi = FIELDS[kind]
+        if not lo <= len(fields) <= hi:
+            raise ValueError(f"arch.map line {n}: '{kind}' needs {lo} to {hi} fields with '|' between them")
+        head = fields[0]
+        if kind == "edge":
+            a, arrow, b = head.partition("->")
+            a, b = a.strip(), b.strip()
+            if not arrow or not ID_RE.fullmatch(a) or not ID_RE.fullmatch(b):
+                raise ValueError(f"arch.map line {n}: expected 'edge A -> B | label'")
+            if a == b:
+                raise ValueError(f"arch.map line {n}: an edge from '{a}' to itself")
+            if (a, b) in m["edges"]:
+                raise ValueError(f"arch.map line {n}: edge {a} -> {b} is there twice")
+            m["edges"][a, b] = fields[1] if len(fields) > 1 else ""
+            ends.append((n, a, b))
+            continue
+        if not ID_RE.fullmatch(head):
+            raise ValueError(f"arch.map line {n}: '{head}' is not an ID (no spaces)")
+        if kind == "system":
+            if m["system"]:
+                raise ValueError(f"arch.map line {n}: a second 'system' line (one only)")
+            m["system"] = {"id": head, "name": fields[1]}
+            continue
+        if any(head in m[k] for k in ("people", "externals", "components")):
+            raise ValueError(f"arch.map line {n}: ID '{head}' is used twice")
+        fields += [""] * (hi - len(fields))
+        if kind == "person":
+            m["people"][head] = {"name": fields[1], "type": fields[2] or "Person"}
+        elif kind == "external":
+            m["externals"][head] = {"name": fields[1], "type": fields[2] or "External", "shape": fields[3]}
+        else:
+            m["components"][head] = {"name": fields[1], "type": fields[2], "desc": fields[4]}
+            m["rules"] += [(head, glob_re(g)) for g in fields[3].split(",") if g.strip()]
+    known = names | set(m["people"]) | set(m["externals"]) | set(m["components"])
+    for n, a, b in ends:
+        for x in (a, b):
+            if x not in known:
+                raise ValueError(f"arch.map line {n}: edge end '{x}' is not a component, person or external")
+    return m
+
+
+def parse_archmap(text):
+    """The glob rules of arch.map: [(component, regex)] (see parse_model())."""
+    return parse_model(text)["rules"]
+
+
+HIDDEN_TYPES = ("tests", "docs")  # component types that are not a box in the C4 diagram
+
+
+def is_hidden(model, c):
+    """A component of type Tests or Docs (the part before ':', any case)."""
+    t = model["components"].get(c, {}).get("type", "")
+    return t.split(":")[0].strip().lower() in HIDDEN_TYPES
+
+
+def drift(model, paths, edges, comp):
+    """Where the model and the repo do not agree.
+
+    paths: the tracked files; edges: {(a, b): n} component import edges;
+    comp: path -> component. Returns {"unmapped": files that no glob of
+    arch.map matches, "unlabelled": import edges with no 'edge' line (an
+    edge of a Tests or Docs component does not count)}, both sorted.
+    """
+    unmapped = sorted(p for p in paths if not any(rx.fullmatch(p) for _, rx in model["rules"]))
+    unlabelled = sorted(e for e in edges if e not in model["edges"]
+                        and not any(is_hidden(model, c) for c in e))
+    return {"unmapped": unmapped, "unlabelled": unlabelled}
+
+
+def stale(model, paths, edges, comp):
+    """Model lines that the repo does not use (notes, not drift: a call that is
+    not an import, such as HTTP, is a good reason for a model edge).
+
+    Returns {"no_files": components that no file maps to, "no_import": model
+    edges between two components (not Tests or Docs) with no import edge}, sorted.
+    """
+    used = {comp(p) for p in paths}
+    comps = model["components"]
+    return {"no_files": sorted(c for c in comps if c not in used),
+            "no_import": sorted(e for e in model["edges"] if e not in edges
+                                and all(c in comps and not is_hidden(model, c) for c in e))}
 
 
 def mapper(rules):
@@ -192,6 +304,21 @@ def js_doc(text):
     return "\n".join(l.rstrip("*/").strip() for l in lines if l and not DOC_SKIP.match(l))
 
 
+PY_SKIP = re.compile(r"#!|#.*(?:coding[:=]|noqa|type:|pylint|pragma)")
+
+
+def py_comment(data):
+    """The text of the first comment line at the top of a Python file (no
+    shebang, coding or lint line), or ''."""
+    for line in data.decode("utf-8", "replace").splitlines():
+        line = line.strip()
+        if not line.startswith("#"):
+            return ""
+        if not PY_SKIP.match(line) and line.lstrip("#").strip():
+            return line.lstrip("#").strip()
+    return ""
+
+
 def parse_file(path, data):
     """(imports, purpose line) of one file. The purpose line is the first line
     of the module docstring (Python) or of the top comment (JS/TS), or ''.
@@ -205,7 +332,7 @@ def parse_file(path, data):
         tree = ast.parse(data.decode("utf-8", "replace"))
     except (SyntaxError, ValueError):
         return [], ""
-    return tree_imports(tree), doc_line(ast.get_docstring(tree))
+    return tree_imports(tree), doc_line(ast.get_docstring(tree) or py_comment(data))
 
 
 def raw_imports(path, data):
@@ -287,13 +414,14 @@ def resolve(path, imports, files):
     return {t: tuple(sorted(n)) for t, n in out.items()}
 
 
-def build(tree, read, comp=component):
+def build(tree, read, comp=component, skip_tests=False):
     """Component graph at one revision.
 
     tree: {path: blob sha}; read(path, sha) -> raw imports (cached by the caller);
     comp: path -> component. Returns {"nodes": set, "edges": {(a, b): n},
     "files": {(file, imported file): imported names}}. n: the file imports
-    that make the edge.
+    that make the edge. skip_tests: the imports of a test file (is_test())
+    make no component edge (a test next to the code is not architecture).
     """
     files = set(tree)
     nodes = {comp(p) for p in files}
@@ -305,7 +433,7 @@ def build(tree, read, comp=component):
         for t, names in sorted(resolve(p, read(p, tree[p]), files).items()):
             links[p, t] = names
             b = comp(t)
-            if a != b:
+            if a != b and not (skip_tests and is_test(p)):
                 edges[a, b] = edges.get((a, b), 0) + 1
     return {"nodes": nodes, "edges": edges, "files": links}
 
@@ -372,6 +500,9 @@ def file_diff(base, head, changed, renames=None, gone=()):
         s = ("added" if nb is None else "removed" if nh is None else
              "changed" if nb != nh else "unchanged")
         names = nb if nh is None else nh
+        if s == "changed":  # show what changed on the link: +new −gone
+            names = (tuple("+" + n for n in sorted(set(nh) - set(nb)))
+                     + tuple("\u2212" + n for n in sorted(set(nb) - set(nh)))) or nh
         if s == "removed" and e[0] not in changed and e[1] in gone:
             names = ("unresolved: " + names[0],) + names[1:]
         out[e] = (s, names)

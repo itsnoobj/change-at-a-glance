@@ -48,13 +48,27 @@ def lead_title(subject, tid=None):
     return f"{tid} {rest}".rstrip()
 
 
-def load_archmap(cwd=None):
-    """Rules from arch.map in the root of the work tree ([] if there is none)."""
+def load_model(cwd=None, rev=None):
+    """The model of arch.map (graph.parse_model; an empty model if there is no arch.map).
+
+    rev None, or the commit that is checked out: the arch.map of the work tree
+    (an edit shows before it is committed). Another rev: its own arch.map, so
+    `vchange pr N` from another branch and each history section use the model
+    of their head. If the arch.map of rev has no model ('component' lines) or
+    does not parse: the work tree (an old commit is shown in today's model).
+    """
+    if rev is not None and gitio.sha(rev, cwd) != gitio.sha("HEAD", cwd):
+        try:
+            m = graph.parse_model(gitio.show(rev, ARCH_MAP, cwd) or "")
+        except ValueError:
+            m = None
+        if m and m["components"]:
+            return m
     path = os.path.join(gitio.toplevel(cwd), ARCH_MAP)
     if not os.path.isfile(path):
-        return []
+        return graph.parse_model("")
     with open(path, encoding="utf-8") as f:
-        return graph.parse_archmap(f.read())
+        return graph.parse_model(f.read())
 
 
 class Cache:
@@ -86,12 +100,16 @@ class Cache:
                 return self.docs.get(sha, "")
         return ""
 
-    def graph(self, rev, comp):
-        if rev not in self.graphs:
+    def graph(self, rev, comp, key=None, skip_tests=False):
+        """The graph of rev with comp (graph.build). key: what makes comp (the
+        glob rules); a graph is cached per (rev, key, skip_tests), so two models
+        never share one."""
+        k = (rev, key, skip_tests)
+        if k not in self.graphs:
             if self.blobs is None:
                 self.blobs = gitio.BlobReader(self.cwd)
-            self.graphs[rev] = graph.build(self.tree(rev), self.read, comp)
-        return self.graphs[rev]
+            self.graphs[k] = graph.build(self.tree(rev), self.read, comp, skip_tests)
+        return self.graphs[k]
 
     def __enter__(self):
         return self
@@ -115,13 +133,15 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
     base, head, three = gitio.parse_range(spec)
     base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
-    comp = graph.mapper(load_archmap(cwd))
+    model = load_model(cwd, head)
+    comp = graph.mapper(model["rules"])
+    key = tuple((n, rx.pattern) for n, rx in model["rules"])
     trees = subs = {"base": {}, "head": {}}
     if files:  # an empty change needs no parse of the whole repo
         revs = {"base": base_rev, "head": head}
         trees = {k: cache.tree(r) for k, r in revs.items()}
         subs = {k: cache.tree(r, "commit") for k, r in revs.items()}
-        graphs = {k: cache.graph(r, comp) for k, r in revs.items()}
+        graphs = {k: cache.graph(r, comp, key, bool(model["components"])) for k, r in revs.items()}
     else:
         graphs = {k: {"nodes": set(), "edges": {}, "files": {}} for k in ("base", "head")}
     comps, changed = {}, set()
@@ -137,10 +157,14 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
     flow = graph.file_diff(graphs["base"]["files"], graphs["head"]["files"],
                            {f["path"] for f in files}, {f["old"]: f["path"] for f in files if f["old"] != f["path"]},
                            {f["path"] for f in files if f["status"] == "removed"})
+    drift = None
+    if model["components"]:  # an empty change has no graph: only the unmapped files
+        drift = graph.drift(model, list(trees["head"] or cache.tree(head)), graphs["head"]["edges"], comp)
     known = known_ids(head, cwd)
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd), known=known)
     return {"range": label or spec, "base": base, "head": head, "files": files, "components": comps, "tickets": tickets,
+            "model": model if model["components"] else None, "drift": drift,
             "diff": graph.diff(graphs["base"], graphs["head"], changed),
             "flow": {"edges": flow, "comp": {p: comp(p) for e in flow for p in e},
                      "doc": {p: cache.doc(p, (head, base_rev)) for e in flow for p in e}}}
@@ -185,9 +209,17 @@ def summary(ch):
              f" · edges +{count(d['edges'], 'added')} \u2212{count(d['edges'], 'removed')}")
     if ch.get("reduced"):
         first += " · " + ch["reduced"]
+    d = ch.get("drift")
+    if d and (d["unmapped"] or d["unlabelled"]):
+        first += " · " + drift_text(d)
     if ch.get("tickets"):
         first += " · Tickets: " + ", ".join(ch["tickets"])
     return [first, LEGEND]
+
+
+def drift_text(d):
+    """'model: N unmapped files · M edges without a label'."""
+    return f"model: {len(d['unmapped'])} unmapped files · {len(d['unlabelled'])} edges without a label"
 
 
 LEGEND = ("Legend: green = added · red = removed · yellow = changed · grey = unchanged"

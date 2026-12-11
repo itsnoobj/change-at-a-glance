@@ -121,18 +121,17 @@ Or skip the LLM: type `! vchange diff` in Claude Code, or run it in any terminal
 
 ~~~text
 vchange main...HEAD: 9 files +416 −11 · components 4 changed, 1 added, 0 removed · edges +1 −0 · Tickets: S2.1, S2.2, S2.3
-Legend: green = added · red = removed · yellow = changed · grey = unchanged · dashed arrow = removed import
 
-### Components
+### Architecture
 
 ```mermaid
 flowchart TD
   ...
 ```
 
-Not in diagram (no imports to or from other components): (root) +2 −2 · tests +73 −76
+Not in diagram (tests, docs): Tests +73 −76 · Docs +2 −2
 
-### File flow
+<details><summary>File flow</summary>
 
 ```mermaid
 flowchart TD
@@ -141,15 +140,12 @@ flowchart TD
 
 Tests changed: 4 files +73 −76
 
-### Files
-
-| component | file | +/− |
-|---|---|---|
-| hosts | `skill/scripts/hosts.py` | +77 −0 |
+</details>
 ~~~
 
 - Line 1 is the summary. Agents read only this line. Every command prints it as line 1 (`report` and `open` print the `arch.md` path on line 2, `history` prints the `history.md` path on line 2, `--dry-run` prints the new body after it). `vchange diff | head -1` exits 0 with no error.
-- `vchange diff`, `vchange pr` and `vchange mr` put a table of the changed files under the diagram. The biggest files (lines changed) come first, then the rows go by path. The table has max 50 rows, then `+K more files`. `arch.md` and each section of `history.md` have the same table.
+- `vchange diff`, `vchange pr` and `vchange mr` write the same text: the summary line, `### Architecture`, and the file flow in a closed `<details>` block. They have no file table. If the two diagrams are too large, the file flow goes first.
+- `arch.md` and each section of `history.md` have a table of the changed files under the diagrams. The biggest files (lines changed) come first, then the rows go by path. The table has max 50 rows, then `+K more files`.
 - Ticket IDs (`E1`, `S1.2`, `T1.2.3`) come from the head branch name and the commit messages. If `tickets.md` exists at head, only IDs in it count. If not, an ID must have a dot (`S1.2`, not `S3`), because `S3`, `E2`, `T4` are common words. They connect the change to the stories in a [tickets-at-a-glance](https://github.com/itsnoobj/tickets-at-a-glance) `tickets.md`.
 - GitHub and GitLab show the Mermaid block as a picture. No image host is necessary.
 
@@ -183,6 +179,27 @@ core: src/core/**, lib/*.py
 ```
 
 This repo has its own [`arch.map`](arch.map).
+
+### The architecture model (C4 style)
+
+`arch.map` can also hold a small [C4](https://c4model.com)-style model: a person, the software system, its components, the external systems, and a verb on each arrow. If it has `component` lines, the component diagram uses the model. Each box shows its name, `[type]`, one line of responsibility, and `+N −M` if it changed. A new arrow is thick green with `NEW:`. A removed one is red and dashed with `REMOVED:`. An import that has no `edge` line in the model says `not in model`: the change may not follow the architecture, or the model needs the edge.
+
+```text
+system vchange | vchange
+person dev | Developer / coding agent | Person
+external gh | GitHub / GitLab | External: gh, glab
+component hosts | PR/MR publisher | Component | skill/scripts/hosts.py | Puts the diagram block in the PR body
+edge cli -> hosts | publishes diagram
+edge hosts -> gh | gh pr edit / glab mr update
+```
+
+![The C4-style diagram of story S2.1 in this repo: the new PR/MR publisher, in green](docs/img/c4.png)
+
+*Story S2.1 from `vchange history f2da993...HEAD`: the CLI (yellow) gets a new PR/MR publisher (green), which writes to GitHub/GitLab.*
+
+vchange uses the `arch.map` of the head commit of the range. If the head is the checked-out commit, it uses the file in the work tree, so an edit shows before you commit it. If the head has no model, it also uses the work tree: an old change shows in today's model.
+
+The render uses no LLM. An agent writes the model one time per repo: `vchange model --context` prints a compact dump (about 3,500 chars on this repo, no file contents). In a big repo, it splits each big folder into its subfolders (max 40 folder groups), and with no model it shows the imports between these folder groups. After that, the summary line shows `model: N unmapped files · M edges without a label` when the model is out of date, and `vchange model --check` exits 1 (for CI). `--check` also prints `note:` lines for a component with no files and for a model edge between two components with no import; notes do not change the exit code, because a call that is not an import (HTTP, a subprocess) is a valid edge.
 
 ### How the diagram is made
 
@@ -225,12 +242,14 @@ There is no LLM in this path.
 - One node per component: `name · N files +A −D` (binary files count 0 lines). A grey neighbor shows only its name. The files are in the table under the diagram.
 - A component with no import edge in the diagram is not shown. The line `Not in diagram (no imports to or from other components): …` under the diagram names it with its +/−. If no edge is left, there is no diagram, only that line.
 - An edge label is the count of file imports between the two components. Green = added, red dashed = removed, amber with `2→3` = the count changed.
-- File flow: every changed file, plus each file that it imports or that imports it (grey), in one `subgraph` per component. A node shows the file name (with its folders if two files in the same component have the same name), and `+N −M` for a changed file (`← a/` for a file that moved from folder `a`). A second, small line says what the file is for: the first line of its docstring (Python) or of its top comment (JS/TS), max 45 chars. An edge label is the imported names (Python: the names of `from x import a, b`; for a module, `import x` or `from p import mod`, the attributes the file uses on it, such as `x.run`, or the module name if it uses none; JS/TS: the named imports, `default`, or for `import * as ns` the members the file uses, such as `ns.get`), max 3, then `+k`. Green = added, red dashed = removed, amber = other names, grey = unchanged. If a file is deleted and a file that did not change still imports it, the red dashed edge says `unresolved:` (a broken import).
+- File flow: every changed file, plus each file that it imports or that imports it (grey), in one `subgraph` per component. A node shows the file name (with its folders if two files in the same component have the same name), and `+N −M` for a changed file (`← a/` for a file that moved from folder `a`). A second, small line says what the file is for: the first line of its docstring (Python) or of its top comment (JS/TS), max 45 chars. An edge label is the imported names (Python: the names of `from x import a, b`; for a module, `import x` or `from p import mod`, the attributes the file uses on it, such as `x.run`, or the module name if it uses none; JS/TS: the named imports, `default`, or for `import * as ns` the members the file uses, such as `ns.get`), max 3, then `+k`. Green = added, red dashed = removed, amber = the names changed, shown as `+new −gone`, grey = unchanged. If a file is deleted and a file that did not change still imports it, the red dashed edge says `unresolved:` (a broken import).
 - Test files (under `tests/`, `test/`, `__tests__/`, or named `test_*.py`, `*_test.py`, `*.test.*`, `*.spec.*`) are not in the file flow. The line `Tests changed: N files +A −D` counts them. Changed files with no import edge are in a `Not in diagram (no imports): …` line.
 - A one-line key above each diagram says what an arrow and its label mean (`A → B`: A imports B).
+- The file flow shows max 3 grey neighbors per changed file (changed edges first). The other neighbors are one grey node per component, `app · 12 files`, with the edge label `+12`.
 - The file flow has max 40 file nodes and 60 edges. If there are more, vchange keeps the changed files with the most lines changed, and a line under the diagram says so.
-- Size budget: at most 50,000 chars of Mermaid and 499 edges (Mermaid's defaults). If the component diagram is larger, vchange hides grey neighbors, then keeps only the biggest components. If the two diagrams together are larger, vchange drops the file flow diagram first. Line 1 says what was reduced.
-- Node IDs are stable and never clash: `c_` (component) or `f_` (file) plus a sha1 prefix of the name.
+- Each Mermaid block starts with `%%{init: {"flowchart": {"useMaxWidth": false}}}%%`: a wide diagram keeps its real size and scrolls, it does not shrink to a thin strip. If one rank of a diagram has more than 8 nodes, the diagram goes left to right (`flowchart LR`).
+- Size budget: at most 50,000 chars of Mermaid (with the init line) and 499 edges (Mermaid's defaults). If the component diagram is larger, vchange hides grey neighbors, then keeps only the biggest components. If the two diagrams together are larger, vchange drops the file flow diagram first. Line 1 says what was reduced.
+- Node IDs are stable and never clash: `c_` (component), `f_` (file), `g_` (group of files), `p_` (person) or `x_` (external) plus a sha1 prefix of the name.
 
 </details>
 
