@@ -114,7 +114,7 @@ Level:  🏔️ epic · 📘 story · ▫️ task
   > dod: on this repo, the S2.1 section looks like the approved mockup (dev → CLI → … → GitHub/GitLab, green "NEW: publishes diagram"); PR #1 body has no file table
   - [x] 📘 🟢 **S9.1 Model format in arch.map** — `person`/`external`/`component`/`edge`/`system` lines; old `name: globs` lines still work
     > dod: parser test for every line type; this repo's arch.map has the model
-  - [ ] 📘 ⚪ **S9.2 C4-style render with change overlay** — component box = name, [type], description, +N −M; edge labels from the model; NEW/removed marks
+  - [x] 📘 🟢 **S9.2 C4-style render with change overlay** — component box = name, [type], description, +N −M; edge labels from the model; NEW/removed marks
     > dod: S2.1 diagram renders with mmdc in light and dark; matches the mockup
   - [ ] 📘 ⚪ **S9.3 Drift warnings + `vchange model --context`** — summary says `model: N unmapped files · M edges without a label`; `--context` prints a compact dump (≤ 2k tokens) for an agent to write or update the model
     > dod: a new folder in a test repo gives the warning; `--context` output on this repo is under 8,000 chars

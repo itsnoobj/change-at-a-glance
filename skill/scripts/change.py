@@ -48,13 +48,14 @@ def lead_title(subject, tid=None):
     return f"{tid} {rest}".rstrip()
 
 
-def load_archmap(cwd=None):
-    """Rules from arch.map in the root of the work tree ([] if there is none)."""
+def load_model(cwd=None):
+    """The model of arch.map in the root of the work tree (graph.parse_model;
+    an empty model if there is no arch.map)."""
     path = os.path.join(gitio.toplevel(cwd), ARCH_MAP)
     if not os.path.isfile(path):
-        return []
+        return graph.parse_model("")
     with open(path, encoding="utf-8") as f:
-        return graph.parse_archmap(f.read())
+        return graph.parse_model(f.read())
 
 
 class Cache:
@@ -115,7 +116,8 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
     base, head, three = gitio.parse_range(spec)
     base_rev = gitio.base_commit(base, head, three, cwd)
     files = gitio.numstat(base, head, three, cwd)
-    comp = graph.mapper(load_archmap(cwd))
+    model = load_model(cwd)
+    comp = graph.mapper(model["rules"])
     trees = subs = {"base": {}, "head": {}}
     if files:  # an empty change needs no parse of the whole repo
         revs = {"base": base_rev, "head": head}
@@ -141,6 +143,7 @@ def collect(spec, cwd=None, branch=None, label=None, cache=None):
     tickets = ticket_ids(branch if branch is not None else gitio.branch_name(head, cwd),
                          gitio.messages(base_rev, head, cwd), known=known)
     return {"range": label or spec, "base": base, "head": head, "files": files, "components": comps, "tickets": tickets,
+            "model": model if model["components"] else None,
             "diff": graph.diff(graphs["base"], graphs["head"], changed),
             "flow": {"edges": flow, "comp": {p: comp(p) for e in flow for p in e},
                      "doc": {p: cache.doc(p, (head, base_rev)) for e in flow for p in e}}}

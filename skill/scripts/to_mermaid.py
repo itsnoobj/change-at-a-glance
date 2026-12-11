@@ -4,6 +4,7 @@ import re
 
 import change
 import graph
+import to_c4
 
 BUDGET = 50_000  # chars of Mermaid: Mermaid's default maxTextSize; GitHub bodies max 65,536
 MAX_EDGES = 499  # Mermaid's default maxEdges is 500 and it refuses 500
@@ -13,7 +14,7 @@ MAX_FLOW_EDGES = 60  # file edges in the file flow diagram: more cannot be read
 MAX_NAMES = 3  # imported names on one file edge, then +k
 NAME_MAX = 30  # chars of one imported name on a file edge
 MAX_LISTED = 10  # files in the "Not in diagram" line, then +k more
-EDGE_RE = re.compile(r"^  [cf]_\w+ -(?:-|\.-)>(?:\|[^|\n]*\|)? [cf]_\w+$", re.M)
+EDGE_RE = re.compile(r"^  [cfpx]_\w+ (?:--|-\.-|==)>(?:\|[^|\n]*\|)? [cfpx]_\w+$", re.M)
 STYLE = {"added": "fill:#d1fae5,stroke:#059669,color:#111827",
          "removed": "fill:#fee2e2,stroke:#dc2626,color:#111827",
          "changed": "fill:#fef3c7,stroke:#d97706,color:#111827",
@@ -126,12 +127,13 @@ def fit(ch, budget=BUDGET):
     the most changed lines. Sets ch["reduced"] to a note for the summary
     line ("" if nothing was reduced), and ch["view"] to the view() arguments.
     """
+    draw = to_c4.render if to_c4.has_model(ch) else render
     args = (False, None)
-    text, notes = render(ch), []
+    text, notes = draw(ch), []
     if not fits(text, budget):
         notes.append("unchanged neighbors hidden")
         args = (True, None)
-        text = render(ch, *args)
+        text = draw(ch, *args)
     if not fits(text, budget):  # last resort: the components with the most changed lines
         nodes = ch["diff"]["nodes"]
         names = sorted((c for c, s in nodes.items() if s != "unchanged"),
@@ -140,7 +142,7 @@ def fit(ch, budget=BUDGET):
         while k > 0 and not fits(text, budget):
             k = k * 3 // 4
             args = (True, set(names[:k]))
-            text = render(ch, *args)
+            text = draw(ch, *args)
         notes.append(f"only the {k} biggest of {len(names)} components")
     ch["reduced"] = f"reduced to fit {budget:,} chars, {MAX_EDGES} edges: " + ", ".join(notes) if notes else ""
     ch["view"] = args
@@ -164,7 +166,10 @@ def not_shown(items, cap=None, why="no imports"):
 
 def components_md(ch, text):
     """The component diagram as Markdown: the fence (none if it has no edge), then
-    the line of the components that are not in it. text: from fit()."""
+    the line of the components that are not in it. text: from fit().
+    With a model in arch.map: the C4-style diagram (to_c4.markdown)."""
+    if to_c4.has_model(ch):
+        return to_c4.markdown(ch, text)
     _, edges, isolated = view(ch, *ch.get("view", (False, None)))
     out = [COMP_KEY, "```mermaid\n" + text + "```"] if edges else ["No import edges between these components."]
     note = not_shown(((c, ch["components"].get(c, [])) for c in isolated),
