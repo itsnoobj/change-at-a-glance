@@ -136,7 +136,7 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertEqual(len(nodes), 40)
         self.assertEqual(sorted(p for p, v in nodes.items() if v)[0], "a/m10.py")  # m29..m10 kept
         self.assertEqual(len(shown), 20)
-        self.assertEqual(notes[1], "Only the 20 biggest of 30 linked files are shown (max 40 file nodes).")
+        self.assertEqual(notes[1], "Only the 20 biggest of 30 linked files are shown (max 40 file nodes, 60 edges).")
         self.assertTrue(notes[0].endswith("b/n09.md +1 −0 · +2 more +2 −0"))
         self.assertEqual(tm.flow_view(m), tm.flow_view(m))  # deterministic
 
@@ -150,6 +150,18 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertIn("app/m00.py", nodes)
         self.assertNotIn("app/m38.py", nodes)
         self.assertEqual(notes, ["Not shown: 42 more files that import or are imported by lib/util.py."])
+
+    def test_edge_cap(self):  # review #33: 30 files that import each other
+        files = [f(f"p/m{i:02}.py", a=100 - i) for i in range(30)]
+        edges = {(a["path"], b["path"]): ("added", ("A",)) for a in files for b in files if a != b}
+        nodes, shown, notes = tm.flow_view(flow_model(files, edges))
+        self.assertEqual(len(shown), 56)  # 8 files, 8 * 7 edges
+        self.assertEqual(notes, ["Only the 8 biggest of 30 linked files are shown (max 40 file nodes, 60 edges)."])
+        edges = {(f"a/m{i:02}.py", "lib/hub.py"): ("unchanged", ("f",)) for i in range(39)}
+        edges.update({(f"a/m{i:02}.py", f"a/m{j:02}.py"): ("unchanged", ("g",)) for i in range(39) for j in range(i)})
+        nodes, shown, notes = tm.flow_view(flow_model([f("lib/hub.py")], edges))
+        self.assertLessEqual(len(shown), tm.MAX_FLOW_EDGES)
+        self.assertTrue(notes[0].startswith("Not shown: "))
 
     def test_names_text(self):
         self.assertEqual(tm.names_text(("a",)), "a")

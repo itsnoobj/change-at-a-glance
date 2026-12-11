@@ -9,6 +9,7 @@ BUDGET = 50_000  # chars of Mermaid: Mermaid's default maxTextSize; GitHub bodie
 MAX_EDGES = 499  # Mermaid's default maxEdges is 500 and it refuses 500
 MAX_ROWS = 50  # file rows in the Markdown table under the diagram
 MAX_FILES = 40  # file nodes in the file flow diagram
+MAX_FLOW_EDGES = 60  # file edges in the file flow diagram: more cannot be read
 MAX_NAMES = 3  # imported names on one file edge, then +k
 MAX_LISTED = 10  # files in the "Not in diagram" line, then +k more
 EDGE_RE = re.compile(r"^  [cf]_\w+ -(?:-|\.-)>(?:\|[^|\n]*\|)? [cf]_\w+$", re.M)
@@ -171,13 +172,14 @@ def names_text(names):
     return ", ".join(names[:MAX_NAMES]) + (f" +{more}" if more > 0 else "")
 
 
-def flow_view(ch, cap=MAX_FILES):
+def flow_view(ch, cap=MAX_FILES, edge_cap=MAX_FLOW_EDGES):
     """(nodes, edges, notes) of the file flow diagram.
 
     nodes: {path: changed file dict, or None for an unchanged neighbor};
     edges: [((a, b), (status, names))]; notes: Markdown lines for under it.
     Test files are left out. Over cap nodes: only the changed files with
-    the most changed lines (and their neighbors) are kept.
+    the most changed lines (and their neighbors) are kept; the same over
+    edge_cap edges.
     """
     files = {f["path"]: f for f in ch["files"]}
     tests = [f for f in ch["files"] if graph.is_test(f["path"])]
@@ -185,19 +187,22 @@ def flow_view(ch, cap=MAX_FILES):
     linked = {p for e in flow for p in e}
     cands = sorted((f for p, f in files.items() if p in linked and not graph.is_test(p)),
                    key=lambda f: (-size(f), f["path"]))
+    links = lambda ps: sum(1 for a, b in flow if a in ps and b in ps)
     nodes, cut = {}, []
     for k, f in enumerate(cands):
         p = f["path"]
         mine = sorted((e for e in flow if p in e), key=lambda e: (flow[e][0] == "unchanged", e))
         more = [q for e in mine for q in e if q not in files]
         more = [q for i, q in enumerate(more) if q not in nodes and q not in more[:i]]
-        if k and len(nodes) + len(more) + 1 > cap:
+        if k and (len(nodes) + len(more) + 1 > cap or links(set(nodes) | set(more) | {p}) > edge_cap):
             break
         nodes[p] = f
-        room = cap - len(nodes)  # only the first file can be cut: a hub with many neighbors
-        nodes.update((q, None) for q in more[:room])
-        if len(more) > room:
-            cut.append(f"Not shown: {len(more) - room} more files that import or are imported by {md_cell(p)}.")
+        n = 0  # only the first file can be cut: a hub with many neighbors
+        while n < len(more) and len(nodes) < cap and links(set(nodes) | {more[n]}) <= edge_cap:
+            nodes[more[n]] = None
+            n += 1
+        if n < len(more):
+            cut.append(f"Not shown: {len(more) - n} more files that import or are imported by {md_cell(p)}.")
     edges = [(e, v) for e, v in sorted(flow.items()) if e[0] in nodes and e[1] in nodes]
     kept = sum(1 for f in nodes.values() if f)
     rest = sorted((f for p, f in files.items() if p not in linked and not graph.is_test(p)),
@@ -205,7 +210,7 @@ def flow_view(ch, cap=MAX_FILES):
     notes = [not_shown([(f["path"], [f]) for f in rest], MAX_LISTED)] + cut
     if kept < len(cands):
         notes.append(f"Only the {kept} biggest of {len(cands)} linked files are shown"
-                     f" (max {cap} file nodes).")
+                     f" (max {cap} file nodes, {edge_cap} edges).")
     if tests:
         notes.append(f"Tests changed: {len(tests)} file{'' if len(tests) == 1 else 's'}"
                      f" {change.sum_lines(tests)}")
