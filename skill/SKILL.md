@@ -81,4 +81,6 @@ edge web -> db | stores orders
 
 Type `Tests` or `Docs`: not a box, one line under the diagram.
 
+Every Mermaid block starts with `useMaxWidth: true`: the diagram scales to the page width, so GitHub and GitLab do not cut it off (a very wide one gets smaller text; more than 8 nodes in one rank goes left to right).
+
 Colors: green added, red removed (dashed), yellow/amber changed, grey unchanged neighbor. Component edge label = count of file imports (`2→3` if it changed). File flow edge label = imported names; on an amber edge, the change: `+new −gone`. Test files are left out of the file flow and counted in `Tests changed: …`. Max 3 grey neighbors per changed file; the rest are one node per component (`app · 12 files`, edge `+12`). A diagram with more than 8 nodes in one rank goes left to right.

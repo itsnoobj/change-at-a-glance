@@ -6,7 +6,7 @@ import change
 import graph
 import to_c4
 
-INIT = '%%{init: {"flowchart": {"useMaxWidth": false}}}%%'  # a wide diagram scrolls, it does not shrink
+INIT = '%%{init: {"flowchart": {"useMaxWidth": true}}}%%'  # the diagram scales to the page width: GitHub and GitLab cut off a diagram drawn at its natural width
 BUDGET = 50_000 - len(INIT) - 1  # chars of Mermaid: Mermaid's default maxTextSize (with INIT); GitHub bodies max 65,536
 MAX_EDGES = 499  # Mermaid's default maxEdges is 500 and it refuses 500
 MAX_ROWS = 50  # file rows in the Markdown table under the diagram
