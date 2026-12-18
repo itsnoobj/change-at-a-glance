@@ -247,7 +247,7 @@ There is no LLM in this path.
 - A one-line key above each diagram says what an arrow and its label mean (`A → B`: A imports B).
 - The file flow shows max 3 grey neighbors per changed file (changed edges first). The other neighbors are one grey node per component, `app · 12 files`, with the edge label `+12`.
 - The file flow has max 40 file nodes and 60 edges. If there are more, vchange keeps the changed files with the most lines changed, and a line under the diagram says so.
-- Each Mermaid block starts with `%%{init: {"flowchart": {"useMaxWidth": false}}}%%`: a wide diagram keeps its real size and scrolls, it does not shrink to a thin strip. If one rank of a diagram has more than 8 nodes, the diagram goes left to right (`flowchart LR`).
+- Each Mermaid block starts with `%%{init: {"flowchart": {"useMaxWidth": true}}}%%`: the diagram scales to the width of the page, so GitHub and GitLab never cut it off (with `false` a wide diagram keeps its natural width and the host clips it). A very wide diagram gets smaller text, so if one rank of a diagram has more than 8 nodes, the diagram goes left to right (`flowchart LR`).
 - Size budget: at most 50,000 chars of Mermaid (with the init line) and 499 edges (Mermaid's defaults). If the component diagram is larger, vchange hides grey neighbors, then keeps only the biggest components. If the two diagrams together are larger, vchange drops the file flow diagram first. Line 1 says what was reduced.
 - Node IDs are stable and never clash: `c_` (component), `f_` (file), `g_` (group of files), `p_` (person) or `x_` (external) plus a sha1 prefix of the name.
 

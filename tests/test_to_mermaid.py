@@ -200,7 +200,7 @@ class Flow(unittest.TestCase):  # S7.2
         self.assertEqual(tm.max_rank(narrow), 1)
         self.assertEqual(tm.shape(narrow), narrow)
         self.assertEqual(tm.fence(narrow), "```mermaid\n" + tm.INIT + "\n" + narrow + "```")
-        self.assertEqual(tm.INIT, '%%{init: {"flowchart": {"useMaxWidth": false}}}%%')
+        self.assertEqual(tm.INIT, '%%{init: {"flowchart": {"useMaxWidth": true}}}%%')
 
     def test_same_file_names(self):  # review #34: three __init__.py in one component
         edges = {("api/main.py", f"api/{d}/__init__.py"): ("added", ("X",)) for d in ("users", "orders")}
